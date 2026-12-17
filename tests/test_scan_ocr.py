@@ -11,6 +11,7 @@ import hashlib
 
 import pypdfium2 as pdfium
 import pytest
+from conftest import ROOT
 
 from doc_extraction_evals.docset import DocSet
 from doc_extraction_evals.doctext import find_quote, overlap_ratio, pdf_pages
@@ -171,3 +172,40 @@ def test_ocr_without_cache_or_tesseract_says_so(scanned, tmp_path, monkeypatch):
     first = DocSet(out).entries[0]
     with pytest.raises(OcrUnavailable):
         ocr_pages(out / first.file, tmp_path / "empty-cache")
+
+
+def test_rows_join_columns_split_by_tesseract():
+    # One printed row whose cells Tesseract put in separate blocks.
+    tsv = "\n".join(
+        [
+            HEADER,
+            _word(1, 1, 1, 1, 300, 600, 300, 40, "Widget"),
+            _word(2, 1, 1, 1, 1500, 604, 60, 40, "3"),
+            _word(3, 1, 1, 1, 2000, 598, 200, 40, "12.00"),
+            _word(1, 1, 2, 1, 300, 700, 300, 40, "Gadget"),
+        ]
+    )
+    page = page_text_from_tsv(tsv, dpi=300, page_height_pt=792)
+    assert page.text == "Widget 3 12.00\nGadget"
+
+
+def test_rules_on_recorded_tesseract_output(pack, dev_dir, tmp_path):
+    """Tesseract 5.5.5 output for the scan-like dev set, recorded in fixtures/ocr/.
+
+    Pins the text-layer vs. OCR gap so a change to OCR handling shows up.
+    """
+    scan = scan_docset(dev_dir, tmp_path / "scan", seed=7)
+    cache = ROOT / "fixtures" / "ocr" / "invoices-dev-scan"
+    out = run(
+        pack,
+        DocSet(scan),
+        make_extractor("rules", pack),
+        tmp_path,
+        "ocr",
+        text_source="ocr",
+        ocr_cache=cache,
+    )
+    _, fields, docs = read_rows(out)
+    s = summarize(fields, docs)
+    assert s["accuracy"] == pytest.approx(0.630, abs=2e-3)
+    assert s["header_accuracy"] == pytest.approx(0.772, abs=2e-3)

@@ -74,15 +74,32 @@ def _image_for(json_path: Path) -> Path:
     raise FileNotFoundError(f"no image next to {json_path}")
 
 
+def _reading_order(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Words row by row (``row_id`` rows ordered top to bottom), left to right in a row."""
+    tops: dict[Any, float] = {}
+    for w in words:
+        key = w.get("row_id")
+        tops[key] = min(tops.get(key, float("inf")), _quad_box(w["quad"])[1])
+    return sorted(words, key=lambda w: (tops[w.get("row_id")], _quad_box(w["quad"])[0]))
+
+
 def _lines(valid_line: list[dict[str, Any]]):
-    """(category, group_id, text, box) per annotated line, words in reading order."""
+    """(category, group_id, text, box) per annotated line.
+
+    Key words (``is_key``: printed labels such as "TOTAL") are left out, so the
+    text is the value alone.
+    """
     for line in valid_line:
-        words = [w for w in line.get("words", []) if str(w.get("text", "")).strip()]
+        words = [
+            w
+            for w in line.get("words", [])
+            if str(w.get("text", "")).strip() and not w.get("is_key")
+        ]
         if not words:
             continue
+        words = _reading_order(words)
+        text = " ".join(str(w["text"]).strip() for w in words)
         boxes = [_quad_box(w["quad"]) for w in words]
-        order = sorted(range(len(words)), key=lambda i: boxes[i][0])
-        text = " ".join(str(words[i]["text"]).strip() for i in order)
         yield line.get("category", ""), line.get("group_id"), text, _union(boxes)
 
 

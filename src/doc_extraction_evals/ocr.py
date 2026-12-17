@@ -33,14 +33,15 @@ class OcrUnavailable(RuntimeError):
 def page_text_from_tsv(tsv: str, dpi: int, page_height_pt: float) -> PageText:
     """Build page text from Tesseract TSV.
 
-    Words on one Tesseract line are joined with a space, lines with a newline.
+    Words are regrouped into printed rows by position (see ``_rows``), joined
+    with a space within a row and a newline between rows.
     Each word's box is split evenly across its characters, which is precise
     enough for the overlap check. Pixel boxes (origin top-left) are converted
     to PDF points (origin bottom-left).
     """
     scale = 72 / dpi
     rows = csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE)
-    lines: dict[tuple[int, int, int], list[tuple[str, Box]]] = {}
+    words: list[tuple[str, Box]] = []
     for r in rows:
         if r.get("level") != "5":
             continue
@@ -55,16 +56,16 @@ def page_text_from_tsv(tsv: str, dpi: int, page_height_pt: float) -> PageText:
             (left + width) * scale,
             page_height_pt - top * scale,
         )
-        key = (int(r["block_num"]), int(r["par_num"]), int(r["line_num"]))
-        lines.setdefault(key, []).append((word, box))
+        words.append((word, box))
+    lines = _rows(words)
 
     text: list[str] = []
     boxes: list[Box | None] = []
-    for li, key in enumerate(sorted(lines)):
+    for li, line in enumerate(lines):
         if li:
             text.append("\n")
             boxes.append(None)
-        for wi, (word, (x0, y0, x1, y1)) in enumerate(lines[key]):
+        for wi, (word, (x0, y0, x1, y1)) in enumerate(line):
             if wi:
                 text.append(" ")
                 boxes.append(None)
@@ -73,6 +74,34 @@ def page_text_from_tsv(tsv: str, dpi: int, page_height_pt: float) -> PageText:
                 text.append(ch)
                 boxes.append((x0 + ci * step, y0, x0 + (ci + 1) * step, y1))
     return PageText("".join(text), boxes)
+
+
+def _rows(words: list[tuple[str, Box]]) -> list[list[tuple[str, Box]]]:
+    """Group words into printed rows, top to bottom, each row left to right.
+
+    Tesseract's own lines follow its block layout: on a table, each column can
+    be a separate block, so one printed row comes out as several lines. Rows
+    here are built from position instead. Going left to right, a word joins
+    the row whose last word is level with it (middles within half a line
+    height), so a row may drift slowly, as on a slightly tilted scan.
+    """
+    rows: list[list[tuple[str, Box]]] = []
+    for word, box in sorted(words, key=lambda w: w[1][0]):  # left to right
+        mid, height = (box[1] + box[3]) / 2, box[3] - box[1]
+        best, best_gap = None, None
+        for row in rows:
+            _, last = row[-1]
+            if last[2] > box[0] + 0.5 * height:
+                continue  # that row already reaches past this word
+            gap = abs(mid - (last[1] + last[3]) / 2)
+            if gap <= 0.5 * min(height, last[3] - last[1]) and (best_gap is None or gap < best_gap):
+                best, best_gap = row, gap
+        if best is None:
+            rows.append([(word, box)])
+        else:
+            best.append((word, box))
+    rows.sort(key=lambda r: -sum((b[1] + b[3]) / 2 for _, b in r) / len(r))
+    return [sorted(r, key=lambda w: w[1][0]) for r in rows]
 
 
 def _tesseract(image_path: Path, lang: str) -> str:

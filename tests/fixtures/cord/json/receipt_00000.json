@@ -210,6 +210,21 @@
    "words": [
     {
      "quad": {
+      "x1": 40,
+      "y1": 280,
+      "x2": 95,
+      "y2": 280,
+      "x3": 95,
+      "y3": 302,
+      "x4": 40,
+      "y4": 302
+     },
+     "is_key": 1,
+     "row_id": 5,
+     "text": "TOTAL"
+    },
+    {
+     "quad": {
       "x1": 320,
       "y1": 280,
       "x2": 386,
@@ -269,28 +284,6 @@
     }
    ],
    "category": "sub_total.etc",
-   "group_id": 9,
-   "sub_group_id": 0
-  },
-  {
-   "words": [
-    {
-     "quad": {
-      "x1": 40,
-      "y1": 280,
-      "x2": 95,
-      "y2": 280,
-      "x3": 95,
-      "y3": 302,
-      "x4": 40,
-      "y4": 302
-     },
-     "is_key": 1,
-     "row_id": 5,
-     "text": "TOTAL"
-    }
-   ],
-   "category": "total.total_etc",
    "group_id": 9,
    "sub_group_id": 0
   }

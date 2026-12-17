@@ -23,6 +23,11 @@ Synthetic documents have exact labels but come from one generator. Public datase
 | Use the original CUAD contract PDFs | Their layouts vary and the annotations refer to extracted text; positions would be unreliable |
 | Exact match for clauses | Marked passages differ in where they start and stop; F1 is the dataset's usual measure |
 
+## First download (2026-12-16)
+
+- CORD v2: the official repository links to the publisher's Hugging Face dataset. Thirty test receipts were taken through the Hub's row API (annotation JSON and image per receipt), not the full parquet files. The format matched the fixtures. Two importer fixes came from the real data: printed labels inside a value line (`is_key` words such as "TOTAL") are now left out of the value, and item names that wrap onto a second printed row are read row by row. The oracle then scores 100%; 6 of 397 gold quotes are not found in the page text because a wrapped name is interrupted by the quantity and price columns.
+- CUAD v1: `data.zip` from the publisher's GitHub repository (`CUADv1.json`, 510 contracts). The format matched the fixtures. Twenty contracts of up to 5 pages were imported; the oracle scores 100% with every gold quote found and located.
+
 ## Consequences
 
 - Public packs can be scored like the synthetic one once the data is downloaded.

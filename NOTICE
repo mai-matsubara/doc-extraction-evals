@@ -1,0 +1,19 @@
+This repository contains code only. It does not include data from the public
+datasets below; the importers in src/doc_extraction_evals/public/ convert copies
+that users download themselves from the publishers.
+
+CORD v2 (receipts)
+  Park et al., "CORD: A Consolidated Receipt Dataset for Post-OCR Parsing",
+  Document Intelligence Workshop at NeurIPS 2019.
+  https://github.com/clovaai/cord (data: https://huggingface.co/datasets/naver-clova-ix/cord-v2)
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+CUAD v1 (contracts)
+  Hendrycks, Burns, Chen and Ball, "CUAD: An Expert-Annotated NLP Dataset for
+  Legal Contract Review", NeurIPS 2021 Datasets and Benchmarks Track.
+  https://github.com/The-Atticus-Project/cuad (data.zip), https://www.atticusprojectai.org/cuad
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Test fixtures shaped like these datasets (tests/fixtures/cord, tests/fixtures/cuad)
+are made up and contain no data from them. fixtures/ocr/ holds Tesseract 5.5.5
+output for this project's own synthetic documents.

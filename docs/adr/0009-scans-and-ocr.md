@@ -12,7 +12,8 @@ Many real documents are scans or photos with no text layer. The pipeline then ne
 - `dex-generate --scan` writes a scan-like copy of a synthetic set: each page rendered to grayscale, tilted by up to 1.5°, speckled, sometimes blurred, JPEG-compressed and saved as an image-only PDF at the same page size. Gold boxes are rotated with the page. Doc ids stay the same, so the text and scanned versions of one document can be compared.
 - `ocr.py` turns Tesseract's TSV word boxes into the same page-text structure the evidence checks use for text PDFs. Tesseract output is cached as one TSV file per page under `<docset>/ocr/<doc_id>/`, and the runner reads the cache first (`dex-eval --text-source ocr`).
 - With `--text-source ocr`, the extractor and the evidence checks both see the OCR text. That is what the pipeline would have in use, so a quote is judged against what was actually readable.
-- Tests use TSV written by hand or built from a text layer (a perfect-OCR stand-in), never Tesseract itself.
+- Printed rows are rebuilt from word positions rather than taken from Tesseract's block structure, which splits a table row into one line per column. Going left to right, a word joins the row whose last word is level with it, so a row may drift slowly on a tilted page.
+- Tests use TSV written by hand or built from a text layer (a perfect-OCR stand-in), and Tesseract 5.5.5 output for the scan-like dev set recorded in `fixtures/ocr/`, never Tesseract itself.
 
 ## Alternatives considered
 

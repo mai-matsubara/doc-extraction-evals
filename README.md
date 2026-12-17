@@ -47,14 +47,16 @@ The synthetic documents are generated from a seed with their values, pages and p
 
 ## Results so far
 
-Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts). No model has been run yet.
+Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts), as born-digital PDFs and as scan-like copies read with Tesseract 5.5.5. No model has been run yet.
 
-| extractor | field accuracy | header fields | documents fully right | hallucination rate | auto-accepted | wrong but accepted |
-|---|---|---|---|---|---|---|
-| `rules` (same-line label patterns, free) | 96.4% | 86.9% | 63.3% | 0.0% | 93.2% | 20 of 2092 |
+| extractor | input | field accuracy | header fields | documents fully right | auto-accepted | accepted and right | wrong but accepted |
+|---|---|---|---|---|---|---|---|
+| `rules` (same-line label patterns, free) | text layer | 96.4% | 86.9% | 63.3% | 93.2% | 99.0% | 20 |
+| `rules` | scan + OCR | 63.0% | 77.2% | 3.3% | 52.8% | 94.6% | 60 |
 
 - The free baseline is strong on line items and totals because the synthetic PDFs have clean text layers. It fails on the second layout, where labels sit above their values: half of the invoice numbers and dates are missing. Any model-based extractor has to beat this on header fields, not on line items.
 - The 20 wrong-but-accepted values are all one kind: on the second layout the baseline reads "Invoice Mossbank Systems LLC" as the vendor name. The quote is on the page and contains the right name, so no evidence check catches the extra word, and no consistency check covers names. Amount errors do not get through the same way: a wrong total breaks the arithmetic and goes to review.
+- On the scans, OCR noise (a tilted page, specks read as punctuation, wrapped table rows) cuts the baseline's accuracy by a third and triples the wrong-but-accepted values: the routing still sends about half of the fields to review, but what it accepts is right 94.6% of the time instead of 99.0%. This is the gap a model reading page images has to close.
 - Harness self-test: the gold-reading `oracle` scores 100% with every quote found at its gold position; the `perturbed` extractor (gold with seeded mistakes) shows each routing level removing accepted errors (20 → 11 → 9 → 2) and fails the gate on its hallucination rise. Those two describe the harness, not a model.
 
 ## Decisions
@@ -76,7 +78,7 @@ Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts). N
 ## Next
 
 - First model runs, small model first: text vs. page images, bare vs. described schema, text layer vs. scan. Expected cost for the 60-document dev set with the small model is about $0.05 ($0.025 as a batch).
-- The same comparisons on CORD receipts and CUAD clauses once the data is downloaded and the importers are checked against it.
+- The same comparisons on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with the small model: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.
 
@@ -105,6 +107,6 @@ docs/adr/                    decisions
 
 Tracing: `DEX_TRACE_EXPORTER=console` prints spans; `otlp` (with `uv sync --extra otlp`) sends them to Jaeger or Langfuse via the standard `OTEL_EXPORTER_OTLP_*` variables.
 
-## License
+## Data and license
 
-MIT
+Code: MIT. The public datasets (CORD v2, CUAD v1; both CC BY 4.0) are not included; see [NOTICE](NOTICE) for sources and citations. Download them from the publishers and convert them with `dex-import`.
