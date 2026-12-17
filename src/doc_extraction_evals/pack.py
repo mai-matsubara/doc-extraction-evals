@@ -119,6 +119,9 @@ class RoutingPolicy(_Strict):
     # A numeric date such as 05/01/2026 reads two ways; accept it only when the
     # document shows which order it uses and the value follows that order.
     require_settled_dates: bool = True
+    # Accept a quote matched loosely (same digits; letters and punctuation may
+    # differ, as OCR text often does). Off: only exact quotes count as found.
+    accept_loose_quotes: bool = True
     accept_null_for_optional: bool = False
 
 

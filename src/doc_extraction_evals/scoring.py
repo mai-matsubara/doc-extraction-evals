@@ -25,7 +25,7 @@ from doc_extraction_evals import compare
 from doc_extraction_evals import normalize as n
 from doc_extraction_evals.checks import CheckResult, field_check_status, run_checks
 from doc_extraction_evals.docset import Evidence, GoldDoc, GoldField, PredField, Prediction
-from doc_extraction_evals.doctext import PageText, find_quote, overlap_ratio
+from doc_extraction_evals.doctext import PageText, find_quote, find_quote_loose, overlap_ratio
 from doc_extraction_evals.normalize import norm_text
 from doc_extraction_evals.pack import FieldSpec, Pack, RoutingPolicy
 from doc_extraction_evals.routing import accepted
@@ -47,6 +47,7 @@ class FieldRow:
     outcome: str
     error: str | None = None  # failure category for incorrect / omission / hallucination
     quote_found: bool | None = None  # None when the prediction has no value or no quote
+    quote_match: str | None = None  # "exact", or "loose" (letters and punctuation may differ)
     value_in_quote: bool | None = None
     location_match: bool | None = None  # None when gold has no position
     checks_ok: bool | None = None  # None when no check covers the field
@@ -263,6 +264,9 @@ def _check_evidence(
         return
     page = pages[ev.page - 1]
     spans = find_quote(page, ev.quote)
+    row.quote_match = "exact" if spans else None
+    if not spans and (spans := find_quote_loose(page, ev.quote)):
+        row.quote_match = "loose"
     row.quote_found = bool(spans)
     row.value_in_quote = row.quote_found and compare.value_in_text(
         fspec, row.pred, ev.quote, pack.tolerances

@@ -55,13 +55,14 @@ Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts), a
 | `rules` | scan + OCR | 63.0% | 77.2% | 3.3% | 52.7% | 94.6% | 60 |
 | `claude:haiku:text` (Claude Haiku 5.5, effort low, described schema) | text layer | 99.5% | 99.5% | 88.3% | 95.5% | 99.8% | 4 |
 | `claude:haiku:text+images` | text layer + page images | 99.95% | 99.8% | 98.3% | 95.7% | 100% | 0 |
-| `claude:haiku:text` | scan + OCR text | 90.0% | 96.4% | 46.7% | 82.2% | 98.3% | 30 |
-| `claude:haiku:images` | scan page images (evidence checked against OCR text) | 100% | 100% | 100% | 88.2% | 100% | 0 |
+| `claude:haiku:text` | scan + OCR text | 90.0% | 96.4% | 46.7% | 82.5% | 98.3% | 30 |
+| `claude:haiku:images` | scan page images (evidence checked against OCR text) | 100% | 100% | 100% | 90.5% | 100% | 0 |
 
 No run invented a value on a header field; the only hallucinations are the rules baseline's on OCR line items. Costs: text $0.057, text + images $0.059, scan + OCR text $0.062, scan images $0.052 (60 documents each, Haiku 5.5, no batch).
 
 - Page images settle what text alone leaves open. With the page beside the text, all twelve "Design revision round" items were read correctly, including the four where the text-only run had joined the quantity to the name; the one remaining wrong field is the two-way receipt date, which the date rule sends to review.
-- On scans, images beat Tesseract's text: 100% vs. 90.0% accuracy, and no wrong value accepted vs. 30. With OCR text the model inherits split and merged table rows (most errors are line-item fields; one document ran out of output tokens); with the image it reads the table itself. The price is review volume: its quotes are what the page says, while the evidence checks compare them with the OCR text, so 5.8% of quotes are not found and those fields go to review (auto-accept 88.2% vs. 95.7% on born-digital PDFs). Checking quotes against a better text source is the obvious next step.
+- On scans, images beat Tesseract's text: 100% vs. 90.0% accuracy, and no wrong value accepted vs. 30. With OCR text the model inherits split and merged table rows (most errors are line-item fields; one document ran out of output tokens); with the image it reads the table itself. The price is review volume: its quotes are what the page says, while the evidence checks compare them with the OCR text, and with exact matching 5.8% of quotes were not found and went to review (auto-accept 88.2% vs. 95.7% on born-digital PDFs).
+- Loose quote matching recovers part of that without letting errors through. When the exact match fails, only letters and digits are compared: the digits must be identical and grouped into the same numbers, and at most 10% of the characters may differ (OCR turns `1 x Croissant` into `1 x—Croissant:`). On the scan-image run it finds 48 of the 116 quotes, all for correct values, and auto-accept rises from 88.2% to 90.5%; the remaining 68 mostly have a digit misread by OCR (`4,558.33` for `4,558.23`), which no text check can confirm, so they stay in review. Re-scored from the recorded runs: wrong-but-accepted is unchanged in every run (4, 0, 30, 0 for Haiku; 20 and 60 for the rules baseline; 0 for the perturbed self-test), and accuracy cannot change because matching affects routing only. As a stress test, each exactly found quote was altered once: with one digit changed, 0 of 1,194 still matched loosely; with one word replaced, 0 of 712 (a 20% tolerance let 117 of those 712 through, which is why it is 10%).
 
 The first (text-only) Haiku run cost $0.057 for 60 documents ($0.00094 each; 92% of it output tokens) with a median of 4.3 s per document.
 
@@ -93,7 +94,7 @@ The first (text-only) Haiku run cost $0.057 for 60 documents ($0.00094 each; 92%
 ## Next
 
 - More model runs, each with its cost agreed first (estimates are upper bounds; the four runs so far cost 62–79% of them): CORD receipts and CUAD contracts; a larger model where Haiku still errs.
-- Check quotes from image input against a better text source than Tesseract, so correct values read from images are not sent to review.
+- For quotes whose digits OCR misread, a second text source (another OCR engine, or the model's own page transcription checked by a different route) instead of review.
 - The same comparisons on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with the small model: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.

@@ -79,6 +79,96 @@ def find_quote(page: PageText, quote: str) -> list[tuple[int, int]]:
     return spans
 
 
+# Loose matching tolerates what OCR does to letters and punctuation, never to digits.
+LOOSE_MIN_CHARS = 4
+LOOSE_LETTER_ERRORS = 0.1  # share of the compared characters that may be edited (rounded down)
+
+
+def _alnum_with_map(s: str) -> tuple[str, list[int]]:
+    """Casefolded letters and digits of ``s`` and, per output char, its index in ``s``."""
+    chars, index = [], []
+    for i, ch in enumerate(s):
+        for c in unicodedata.normalize("NFKC", ch).casefold():
+            if c.isalnum():
+                chars.append(c)
+                index.append(i)
+    return "".join(chars), index
+
+
+_NUMBER = re.compile(r"\d+(?:[.,']\d+)*")
+
+
+def _numbers(s: str) -> list[str]:
+    """The digits of each number in ``s``; separators inside a number are dropped."""
+    return [re.sub(r"\D", "", m[0]) for m in _NUMBER.finditer(unicodedata.normalize("NFKC", s))]
+
+
+def _edit_distance(a: str, b: str, limit: int) -> int:
+    """Levenshtein distance, or ``limit + 1`` as soon as it must exceed ``limit``."""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+        if min(cur) > limit:
+            return limit + 1
+        prev = cur
+    return prev[-1]
+
+
+def find_quote_loose(page: PageText, quote: str) -> list[tuple[int, int]]:
+    """Spans of ``page.text`` that match ``quote`` up to OCR noise in letters.
+
+    Only letters and digits are compared (punctuation, symbols and spaces are
+    ignored). The digits must be the same and in the same order, with no other
+    digit in between, grouped into the same numbers ("11,72" does not match
+    "1 172"); letters may differ in up to ``LOOSE_LETTER_ERRORS`` of the
+    compared characters. A quote whose digits OCR misread is not matched, so a
+    value that cannot be checked against the page still goes to review.
+    """
+    needle, _ = _alnum_with_map(quote)
+    if len(needle) < LOOSE_MIN_CHARS:
+        return []
+    hay, index = _alnum_with_map(page.text)
+    limit = int(LOOSE_LETTER_ERRORS * len(needle))
+    digits = [c for c in needle if c.isdigit()]
+    quote_numbers = _numbers(quote)
+    dpos = [i for i, c in enumerate(hay) if c.isdigit()]
+    ranges: list[tuple[int, int, int, int]] = []  # start in [s0, s1], end in [e0, e1]
+    if digits:
+        d = len(digits)
+        for k in range(len(dpos) - d + 1):
+            if [hay[i] for i in dpos[k : k + d]] != digits:
+                continue
+            first, last = dpos[k], dpos[k + d - 1]
+            lo = dpos[k - 1] + 1 if k > 0 else 0
+            hi = dpos[k + d] if k + d < len(dpos) else len(hay)
+            ranges.append(
+                (max(lo, first - len(needle)), first, last + 1, min(hi, last + 1 + len(needle)))
+            )
+    else:
+        ranges.append((0, len(hay), 0, len(hay)))
+    spans = []
+    for s0, s1, e0, e1 in ranges:
+        best = None
+        for start in range(s0, s1 + 1):
+            for end in range(
+                max(e0, start + len(needle) - limit), min(e1, start + len(needle) + limit) + 1
+            ):
+                window = hay[start:end]
+                if not digits and any(c.isdigit() for c in window):
+                    continue
+                dist = _edit_distance(window, needle, limit)
+                if dist > limit or (best is not None and dist >= best[0]):
+                    continue
+                if _numbers(page.text[index[start] : index[end - 1] + 1]) == quote_numbers:
+                    best = (dist, start, end)
+        if best:
+            _, start, end = best
+            spans.append((index[start], index[end - 1] + 1))
+    return spans
+
+
 def overlap_ratio(a: Box, b: Box) -> float:
     """Intersection area divided by the area of the smaller box.
 

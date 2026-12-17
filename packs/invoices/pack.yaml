@@ -120,4 +120,5 @@ routing:
   require_value_in_quote: true
   require_checks_pass: true
   require_settled_dates: true
+  accept_loose_quotes: true
   accept_null_for_optional: false

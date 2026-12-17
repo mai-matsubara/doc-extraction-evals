@@ -19,6 +19,10 @@ Every predicted value carries `{page, quote}`. Three checks run without a model:
 | Fuzzy quote matching | Accepts paraphrased "quotes", which defeats the check |
 | Intersection over the gold area | Glyph boxes are tighter than line boxes, so single characters such as a quantity of "1" fail |
 
+## Addendum (2026-12-16): loose matching for OCR text
+
+With quotes read from page images and checked against Tesseract's text, 5.8% of quotes for correct values were not found: OCR adds punctuation and dashes and misreads letters. A second, loose match now runs when the exact match fails. It compares letters and digits only; the digits must be identical and grouped into the same numbers (`11,72` does not match `1 172`), and at most 10% of the compared characters may differ (rounded down, so short quotes must match exactly). The row records `quote_match: exact | loose`, and the routing switch `accept_loose_quotes` (on in every pack) turns it off for comparison. This is not the fuzzy matching rejected above: a paraphrase or a changed number does not pass. Measured on the recorded runs: on scan images, 48 of 116 unfound quotes recovered (auto-accept 88.2% → 90.5%), no change in wrong-but-accepted on any run, and in a stress test no quote altered by one digit (0 of 1,194) or one word (0 of 712) matched. A 20% tolerance was tried and rejected: 117 of 712 altered words passed.
+
 ## Consequences
 
 - The first two checks need no gold, so they can run in production and drive routing (ADR-0005).

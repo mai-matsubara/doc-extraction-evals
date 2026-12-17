@@ -46,6 +46,12 @@ def accepted(row: Mapping[str, Any], policy: RoutingPolicy) -> bool:
         return policy.accept_null_for_optional and not row["required"]
     if policy.require_grounded_quote and not row["quote_found"]:
         return False
+    if (
+        policy.require_grounded_quote
+        and not policy.accept_loose_quotes
+        and row.get("quote_match") == "loose"
+    ):
+        return False
     if policy.require_value_in_quote and not row["value_in_quote"]:
         return False
     if policy.require_checks_pass and row["checks_ok"] is False:

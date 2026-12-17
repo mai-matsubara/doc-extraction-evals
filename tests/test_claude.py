@@ -315,14 +315,17 @@ def test_recorded_page_image_runs_rescore_offline(pack, dev, dev_dir, tmp_path):
     scan = DocSet(scan_docset(dev_dir, tmp_path / "scan", seed=7))
     cache = ROOT / "fixtures" / "ocr" / "invoices-dev-scan"
     cases = [
-        ("text-images", dev, {}, 0.9995, 0),
-        ("scan-ocr", scan, {"text_source": "ocr", "ocr_cache": cache}, 0.8996, 30),
-        ("scan-images", scan, {"text_source": "ocr", "ocr_cache": cache}, 1.0, 0),
+        ("text-images", dev, {}, 0.9995, 0, 0.9570),
+        ("scan-ocr", scan, {"text_source": "ocr", "ocr_cache": cache}, 0.8996, 30, 0.8250),
+        # quotes read from the image, checked against OCR text: loose matching
+        # recovers 48 of 116 unfound quotes (auto-accept 88.2% with exact only)
+        ("scan-images", scan, {"text_source": "ocr", "ocr_cache": cache}, 1.0, 0, 0.9049),
     ]
-    for name, docset, kw, accuracy, wrong_accepted in cases:
+    for name, docset, kw, accuracy, wrong_accepted, auto_accept in cases:
         ex = make_extractor(f"replay:{rec / f'haiku-5-5-{name}-dev.jsonl'}")
         _, fields, docs = read_rows(run(pack, docset, ex, tmp_path, name, **kw))
         s = summarize(fields, docs)
         assert s["accuracy"] == pytest.approx(accuracy, abs=1e-3), name
         assert s["hallucination_rate"] == 0.0, name
         assert _wrong_accepted(fields) == wrong_accepted, name
+        assert s["auto_accept_rate"] == pytest.approx(auto_accept, abs=1e-3), name

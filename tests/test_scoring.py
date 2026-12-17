@@ -140,3 +140,16 @@ def test_routing_rejects_ungrounded_and_inconsistent_fields(pack, dev):
     assert rows["customer_name"].accepted(pack.routing)
     assert not rows["vendor_name"].accepted(pack.routing)
     assert not rows["total"].accepted(pack.routing)  # value not in its quote, checks fail
+
+
+def test_loose_quote_match_ignores_ocr_punctuation_but_never_digits():
+    from doc_extraction_evals.doctext import find_quote_loose
+
+    page = PageText("1 x—Croissant: 3.10\nSubtotal:” $4,558.33\nTAX 1 172 BOX", [None] * 52)
+    assert find_quote(page, "1 x Croissant 3.10") == []
+    assert find_quote_loose(page, "1 x Croissant 3.10")  # dash and colon from OCR
+    assert find_quote_loose(page, "1 x Croissent 3.10")  # 1 edit in 14 characters is allowed
+    assert find_quote_loose(page, "1 x Craissent 3.10") == []  # 2 edits are not
+    assert find_quote_loose(page, "Subtotal $4,558.23") == []  # a digit differs
+    assert find_quote_loose(page, "TAX 11,72") == []  # same digits, other numbers
+    assert find_quote_loose(page, "x") == []  # too short to compare loosely
