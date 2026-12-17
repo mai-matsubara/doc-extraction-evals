@@ -296,5 +296,8 @@ def test_recorded_haiku_run_rescores_offline(pack, dev, tmp_path):
     assert s["accuracy"] == pytest.approx(0.9952, abs=1e-3)
     assert s["header_accuracy"] == pytest.approx(0.9948, abs=1e-3)
     assert s["hallucination_rate"] == 0.0
-    assert sum(f["accepted"] and f["outcome"] == "incorrect" for f in fields) == 5
+    # 5 wrong values pass the evidence and consistency checks; the date rule stops one
+    assert sum(f["accepted"] and f["outcome"] == "incorrect" for f in fields) == 4
+    flagged = [f for f in fields if f["date_reading_ok"] is False]
+    assert {(f["doc_id"], f["outcome"]) for f in flagged} >= {("inv-s7-0002", "incorrect")}
     assert s["cost_usd"] == pytest.approx(0.0567, abs=1e-4)

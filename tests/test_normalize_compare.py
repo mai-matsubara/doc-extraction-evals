@@ -98,3 +98,21 @@ def test_value_in_text():
     assert value_in_text(DATE, "2026-03-04", "Issued 04/03/2026", TOL)
     assert value_in_text(NAME, "Mossbank Systems LLC", "Invoice Mossbank Systems LLC", TOL)
     assert not value_in_text(NAME, "Mossbank Systems", "see above", TOL)
+
+
+def test_numeric_date_order_and_safe_readings():
+    import datetime as dt
+
+    from doc_extraction_evals.normalize import date_reading_ok, numeric_date_order
+
+    assert numeric_date_order("Issued 09/29/2026, due 11/13/2026") == "mdy"
+    assert numeric_date_order("Date 29.09.2026") == "dmy"
+    assert numeric_date_order("05/01/2026 only") is None
+    assert numeric_date_order("13/01/2026 and 01/13/2026") is None  # mixed: unsettled
+    may1, jan5 = dt.date(2026, 5, 1), dt.date(2026, 1, 5)
+    assert date_reading_ok(may1, "Date 05/01/2026", None) is False  # two readings, no order
+    assert date_reading_ok(may1, "Date 05/01/2026", "mdy") is True
+    assert date_reading_ok(jan5, "Date 05/01/2026", "mdy") is False  # against the document
+    assert date_reading_ok(may1, "2026-05-01", None) is None  # one reading only
+    assert date_reading_ok(dt.date(2026, 9, 29), "09/29/2026", None) is None
+    assert date_reading_ok(dt.date(2026, 3, 3), "03/03/2026", None) is None  # same both ways

@@ -116,6 +116,9 @@ class RoutingPolicy(_Strict):
     require_grounded_quote: bool = True
     require_value_in_quote: bool = True
     require_checks_pass: bool = True
+    # A numeric date such as 05/01/2026 reads two ways; accept it only when the
+    # document shows which order it uses and the value follows that order.
+    require_settled_dates: bool = True
     accept_null_for_optional: bool = False
 
 

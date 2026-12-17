@@ -19,6 +19,10 @@ A field is accepted automatically only if it passes the tests the pack's routing
 | Review everything | Removes the reason to automate |
 | Accept null for optional fields | Lets omissions through silently; available as a policy switch for comparison |
 
+## Addendum (2026-12-16): two-way numeric dates
+
+The first model run accepted a receipt date `05/01/2026` read as 5 January; the receipt meant 1 May. The quote held the value under one reading, so no evidence check could object. A fourth test was added (`require_settled_dates`, on in every pack): a numeric date that reads two ways is accepted only when the document's other numeric dates settle the order (one with a number above 12 in the day or month position, all agreeing) and the value follows that order. Measured on the recorded run: 7 such dates, 5 settled and kept, 2 sent to review, wrong-but-accepted 5 → 4. A rule that sent every two-way date to review would have cost 7 reviews instead of 2 for the same catch.
+
 ## Consequences
 
 - The same routing code runs in `dex-extract` on a user's document and in evaluation.

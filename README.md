@@ -41,7 +41,7 @@ Every field gets three independent judgements (ADR-0003 to ADR-0005):
 
 1. **Value**: compared by type (amounts within a cent, dates parsed from unambiguous forms, names without case, punctuation or legal suffix). Outcomes are correct, incorrect, **omission** (printed but returned as null), **hallucination** (not printed but returned with a value) or correct_absent. Wrong values are named: another field's value, a day/month swap, unreadable format, or other.
 2. **Evidence**: each value comes with `{page, quote}`. The quote must be on that page, must contain the value, and, where the exact position is known, must sit where the value is printed. No model judges any of this.
-3. **Routing**: a field is accepted only if its evidence checks pass and no consistency check covering it fails (line quantity × unit price = amount, lines sum to the subtotal, subtotal − discount + shipping + tax = total). These tests use no gold labels, so the same code runs on a new document. Evaluation then reports how many fields each policy level accepts and how many accepted values are wrong.
+3. **Routing**: a field is accepted only if its evidence checks pass, no consistency check covering it fails (line quantity × unit price = amount, lines sum to the subtotal, subtotal − discount + shipping + tax = total), and, for a numeric date that reads two ways (`05/01/2026`), the document's other dates show which order it uses and the value follows it. These tests use no gold labels, so the same code runs on a new document. Evaluation then reports how many fields each policy level accepts and how many accepted values are wrong.
 
 The synthetic documents are generated from a seed with their values, pages and positions recorded, so gold labels and evidence positions are exact. Traps are tagged per document: no due date (with and without "Net 30" terms), no tax, discounts, shipping, a PO number or account number next to the invoice number, totals on page 2, day-first and month-first numeric dates, `1.234,50 €` amounts, symbol-only currencies, receipts that print only a total. Company and shop names are random word combinations and do not refer to real businesses.
 
@@ -51,13 +51,14 @@ Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts), a
 
 | extractor | input | field accuracy | header fields | documents fully right | auto-accepted | accepted and right | wrong but accepted |
 |---|---|---|---|---|---|---|---|
-| `rules` (same-line label patterns, free) | text layer | 96.4% | 86.9% | 63.3% | 93.2% | 99.0% | 20 |
-| `rules` | scan + OCR | 63.0% | 77.2% | 3.3% | 52.8% | 94.6% | 60 |
-| `claude:haiku:text` (Claude Haiku 5.5, effort low, described schema) | text layer | 99.5% | 99.5% | 88.3% | 95.6% | 99.75% | 5 |
+| `rules` (same-line label patterns, free) | text layer | 96.4% | 86.9% | 63.3% | 93.1% | 99.0% | 20 |
+| `rules` | scan + OCR | 63.0% | 77.2% | 3.3% | 52.7% | 94.6% | 60 |
+| `claude:haiku:text` (Claude Haiku 5.5, effort low, described schema) | text layer | 99.5% | 99.5% | 88.3% | 95.5% | 99.8% | 4 |
 
 The Haiku run cost $0.057 for 60 documents ($0.00094 each; 92% of it output tokens) with a median of 4.3 s per document. It invented no values (hallucination rate 0% on both extractors).
 
-- Haiku fixes what the baseline cannot read: labels above values on the second layout, names with a prefix, day-first dates. Of its 10 wrong fields, 5 were accepted automatically. Four are one item whose name ends in a word followed by the quantity column ("Design revision round 5 357.49 1,787.45"): in text alone the "5" could belong to the name, and the model joined it (its quantity was right). The fifth is a receipt date printed as `05/01/2026` that it read day-first. Both quotes are on the page and contain the value, so no evidence check can catch them; the next steps are page images for the first and sending ambiguous numeric dates to review for the second.
+- Haiku fixes what the baseline cannot read: labels above values on the second layout, names with a prefix, day-first dates. Of its 10 wrong fields, 5 passed the evidence and consistency checks. Four are one item whose name ends in a word followed by the quantity column ("Design revision round 5 357.49 1,787.45"): in text alone the "5" could belong to the name, and the model joined it (its quantity was right). Page images are the next comparison for these. The fifth is a receipt date printed as `05/01/2026` that it read day-first.
+- That date led to a routing rule, measured on the recorded run without new model calls: a numeric date that reads two ways is accepted only when the document's other dates show its order (a date with a day above 12) and the value follows it. Haiku's predictions held 7 such dates; 5 were settled by the document and stay accepted, 2 go to review (the wrong one and a correct one on a receipt with no other date). Wrong-but-accepted fields fall from 5 to 4 for 2 extra fields reviewed; the rules baseline loses 2 accepted fields and no errors; on the perturbed self-test both seeded day/month swaps are now caught.
 - The first two attempts failed before any tokens were generated (no cost): structured outputs limit a schema to 16 nullable or union parameters and cap the compiled grammar size, and an invoice with line items exceeded both. Every field is now three plain parameters (value as text, page, quote), parsed by type when scored (ADR-0011). Runs now stop after three failed documents in a row at the start, and the cost estimate counts the schema's prompt tokens, which matched the measured prompt size exactly.
 
 - The free baseline is strong on line items and totals because the synthetic PDFs have clean text layers. It fails on the second layout, where labels sit above their values: half of the invoice numbers and dates are missing. Any model-based extractor has to beat this on header fields, not on line items.
@@ -83,8 +84,7 @@ The Haiku run cost $0.057 for 60 documents ($0.00094 each; 92% of it output toke
 
 ## Next
 
-- More model runs, each with its cost agreed first: text vs. page images, bare vs. described schema, text layer vs. scan + OCR.
-- Send fields whose quote holds an ambiguous numeric date (both readings valid) to review.
+- More model runs, each with its cost agreed first. Measured upper-bound estimates for the 60 dev documents with Haiku (token counts from the API, 2,000 output tokens assumed per document): text layer + page images $0.086, scan + OCR text $0.079, scan page images $0.084 (half each as a batch). The first text run cost 72% of its estimate.
 - The same comparisons on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with the small model: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.

@@ -123,6 +123,48 @@ def date_candidates(text: str) -> set[dt.date]:
     return out
 
 
+_NUMERIC_DATE = re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
+
+
+def numeric_date_order(text: str) -> str | None:
+    """The day/month order a document uses for numeric dates, if it shows one.
+
+    "dmy" if some date has a first number above 12 (it must be the day), "mdy"
+    if some date has a second number above 12, None if no date settles it or
+    the document uses both orders.
+    """
+    orders = set()
+    for m in _NUMERIC_DATE.finditer(text):
+        a, b = int(m[1]), int(m[2])
+        if a > 12 >= b:
+            orders.add("dmy")
+        elif b > 12 >= a:
+            orders.add("mdy")
+    return orders.pop() if len(orders) == 1 else None
+
+
+def date_reading_ok(value: dt.date, quote: str, order: str | None) -> bool | None:
+    """Is ``value`` a safe reading of the numeric date in ``quote``?
+
+    None when the quote has no numeric date that could be read two ways.
+    Otherwise True only when the document's order (``numeric_date_order``)
+    is known and ``value`` is the reading under that order. An ambiguous date
+    in a document that does not settle the order is never safe to accept.
+    """
+    verdict = None
+    for m in _NUMERIC_DATE.finditer(fold(quote)):
+        a, b, y = int(m[1]), int(m[2]), int(m[3])
+        if a == b or a > 12 or b > 12:
+            continue  # only one reading
+        mdy, dmy = _mk(y, a, b), _mk(y, b, a)
+        if value not in (mdy, dmy):
+            continue  # this date in the quote is not the value
+        if order is None:
+            return False
+        verdict = value == (mdy if order == "mdy" else dmy)
+    return verdict
+
+
 def _mk(y: int, m: int, d: int) -> dt.date | None:
     try:
         return dt.date(y, m, d)

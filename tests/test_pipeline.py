@@ -79,8 +79,9 @@ def test_routing_levels_reduce_accepted_errors(runs, pack):
         for line in table.splitlines()
         if line.startswith(("| accept", "| +"))
     ]
-    assert len(wrong) == 4
+    assert len(wrong) == 5
     assert wrong == sorted(wrong, reverse=True) and wrong[-1] < wrong[0]
+    assert wrong[-1] == 0  # the two day/month swaps are caught by the date rule
     assert "test the harness, not any model" in text
 
 

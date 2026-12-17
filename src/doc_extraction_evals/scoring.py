@@ -22,6 +22,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from doc_extraction_evals import compare
+from doc_extraction_evals import normalize as n
 from doc_extraction_evals.checks import CheckResult, field_check_status, run_checks
 from doc_extraction_evals.docset import Evidence, GoldDoc, GoldField, PredField, Prediction
 from doc_extraction_evals.doctext import PageText, find_quote, overlap_ratio
@@ -49,6 +50,7 @@ class FieldRow:
     value_in_quote: bool | None = None
     location_match: bool | None = None  # None when gold has no position
     checks_ok: bool | None = None  # None when no check covers the field
+    date_reading_ok: bool | None = None  # None unless the quote holds a two-way numeric date
     confidence: float | None = None
     tags: list[str] = field(default_factory=list)
 
@@ -265,6 +267,14 @@ def _check_evidence(
     row.value_in_quote = row.quote_found and compare.value_in_text(
         fspec, row.pred, ev.quote, pack.tolerances
     )
+    if fspec.type == "date" and row.quote_found:
+        try:
+            value = compare.canonical(fspec, row.pred)
+        except compare.Unparseable:
+            value = None
+        if value is not None:
+            order = n.numeric_date_order("\n".join(pg.text for pg in pages))
+            row.date_reading_ok = n.date_reading_ok(value, ev.quote, order)
     targets = [g.bbox for g in gold_ev if g.page == ev.page and g.bbox is not None]
     if not any(g.bbox is not None for g in gold_ev):
         return  # gold has no positions (or no value): location is not scored
