@@ -1,0 +1,122 @@
+# Task pack: synthetic invoices and receipts.
+#
+# A pack is everything that makes one extraction task: the document types, the
+# fields to extract (with their types and descriptions), the consistency checks
+# that must hold between fields, and where the documents come from. Adding a new
+# task means adding a folder like this one; the runner, scorer, evidence checks,
+# routing and gate are shared (docs/adr/0001-task-packs.md).
+name: invoices
+version: 1
+description: >-
+  Synthetic invoices and receipts rendered to PDF from a seed. Every value, its
+  page and its position on the page are known, so gold labels and evidence
+  locations are exact. Some fields are deliberately absent from some documents.
+source:
+  kind: synthetic
+  generator: invoices
+  splits:
+    dev: {seed: 7, count: 60}
+
+tolerances:
+  money_abs: 0.01
+  number_rel: 0.001
+
+doc_types:
+  invoice:
+    description: A bill from a vendor to a customer for goods or services.
+    fields:
+      vendor_name:
+        type: name
+        description: Name of the company that issued the invoice (the seller).
+      customer_name:
+        type: name
+        description: Name of the company being billed (the buyer, "Bill to").
+      invoice_number:
+        type: id
+        description: The invoice's own identifier. Not the purchase order (PO) number.
+      invoice_date:
+        type: date
+        description: Date the invoice was issued, as YYYY-MM-DD.
+      due_date:
+        type: date
+        required: false
+        description: Payment due date, as YYYY-MM-DD. Null if the invoice does not state one.
+      currency:
+        type: currency
+        description: ISO 4217 code of the invoice currency, e.g. USD, EUR, GBP.
+      subtotal:
+        type: money
+        description: Sum of line amounts before discount, shipping and tax.
+      discount:
+        type: money
+        required: false
+        description: Total discount as a positive number. Null if there is no discount.
+      shipping:
+        type: money
+        required: false
+        description: Shipping or delivery charge. Null if none is listed.
+      tax:
+        type: money
+        required: false
+        description: Total tax amount. Null if the invoice lists no tax.
+      total:
+        type: money
+        description: Final amount payable for this invoice, after discount, shipping and tax.
+    line_items:
+      description: One entry per billed line, in document order.
+      key: description
+      fields:
+        description: {type: text, description: Line description as printed.}
+        quantity: {type: number, description: Quantity billed.}
+        unit_price: {type: money, description: Price per unit.}
+        amount: {type: money, description: Line total (quantity x unit price).}
+    checks:
+      - {kind: product, scope: line_items, factors: [quantity, unit_price], equals: amount}
+      - {kind: sum, items: line_items.amount, equals: subtotal}
+      - {kind: linear, terms: {subtotal: 1, discount: -1, shipping: 1, tax: 1}, equals: total}
+
+  receipt:
+    description: A point-of-sale receipt from a shop or restaurant.
+    fields:
+      merchant_name:
+        type: name
+        description: Name of the shop or restaurant.
+      transaction_date:
+        type: date
+        description: Date of the purchase, as YYYY-MM-DD.
+      currency:
+        type: currency
+        description: ISO 4217 code, e.g. USD, EUR, GBP.
+      subtotal:
+        type: money
+        required: false
+        description: Amount before tax. Null if the receipt does not print one.
+      tax:
+        type: money
+        required: false
+        description: Tax amount. Null if the receipt does not print one.
+      total:
+        type: money
+        description: Amount paid.
+      payment_method:
+        type: enum
+        values: [cash, card, mobile]
+        required: false
+        description: How the purchase was paid. Null if not printed.
+    line_items:
+      description: One entry per purchased item, in document order.
+      key: description
+      fields:
+        description: {type: text, description: Item name as printed.}
+        quantity: {type: number, description: Quantity purchased.}
+        amount: {type: money, description: Line total.}
+    checks:
+      - {kind: sum, items: line_items.amount, equals: subtotal}
+      - {kind: linear, terms: {subtotal: 1, tax: 1}, equals: total}
+
+# Which fields may be accepted without a human look (docs/adr/0005-review-routing.md).
+routing:
+  require_grounded_quote: true
+  require_value_in_quote: true
+  require_checks_pass: true
+  accept_null_for_optional: false

@@ -1,0 +1,45 @@
+[project]
+name = "doc-extraction-evals"
+version = "0.1.0"
+description = "Field extraction from invoices, receipts and contracts, with evidence checks, human-review routing and a regression gate."
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Mai Matsubara", email = "130882996+mai-matsubara@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "opentelemetry-sdk>=1.46.1",
+    "pydantic>=2.14.4",
+    "pypdfium2>=5.15.2",
+    "pyyaml>=6.0.5",
+    "reportlab>=5.1.3",
+]
+
+[project.scripts]
+dex-generate = "doc_extraction_evals.synth.cli:main"
+dex-extract = "doc_extraction_evals.cli:extract_main"
+dex-eval = "doc_extraction_evals.runner:main"
+dex-report = "doc_extraction_evals.report:main"
+dex-gate = "doc_extraction_evals.gate:main"
+
+[project.optional-dependencies]
+otlp = [
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.9,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
