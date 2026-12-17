@@ -18,6 +18,7 @@ Extract fields from invoices and receipts, show where each value was read, and d
 
 - A model reading the page image beside the text gets nearly every field right, and the checks let at most one wrong value through per 30–60 documents. The hand-written rules fit the dev layouts and fall apart on new ones.
 - On scans, giving the model the page image works far better than giving it Tesseract's text (dev: 100% vs. 90.0% accuracy, 0 vs. 30 wrong values accepted).
+- Running the free rules first and sending only the documents the checks doubt to Haiku (a [cascade](#cascade-rules-first-haiku-only-where-the-checks-doubt)) matched all-images accuracy at 46% of the cost on dev. On the held-out set it cost 81% as much and let 7 wrong values through instead of 1: documents the rules read wrongly raised no doubt and never reached the model.
 - Each model run on 60 documents cost $0.05–0.06. Every number here can be re-scored offline from the recorded predictions in `fixtures/replay/`.
 
 ## The problem
@@ -127,6 +128,31 @@ Everything above was built and tuned on the dev set, so it can flatter the metho
 - In the first run the text-only extractor lost one document whole: a long two-page invoice reached the output limit (8,000 tokens) and returned nothing, so its 131 fields counted as omissions (90.5% accuracy, 97.2% header fields, 84.8% auto-accepted). Output grows by about 250 tokens per line item because each field carries its quote, so the limit was raised to 16,000 (about 60 items, still within the SDK's limit for requests without streaming). Only the limit changed; the prompt and schema are the same. That one run was repeated once at `4ed16dd` ($0.043): all 30 documents completed, none was cut off, and accepted fields were right 99.92% of the time. The table shows the re-run.
 - Dates whose day/month order the document does not settle went to review in all three model runs; the values were right, so this is the date rule costing review time, not catching errors.
 
+### Cascade: rules first, Haiku only where the checks doubt
+
+`--extractor "cascade:rules>claude:haiku:text-images"` runs the free rules first and sends a document on only when the gold-free checks doubt it: a required field empty, a quote not on the page or without the value, a failed sum, a two-way date the document does not settle, or an error ([ADR-0012](docs/adr/0012-cascade.md)). An empty optional field is not a reason, and there is no threshold to tune. Every number below is re-scored from the recorded runs above, with no new API calls; cost per document is at standard prices (Batch API: half). The rule was fixed on the dev set and was not changed after the held-out results.
+
+![Four panels, cost per document against wrong values accepted without review. Dev, born-digital: the cascade rules then text plus images matches all-images (0 wrong) at under half the cost. Held-out, born-digital: both cascades let 7 wrong values through against 1 for all-images. Scans: the cascades are worse than all-images on both sets.](docs/img/cost-vs-errors.svg)
+
+| input | configuration | dev: $/doc | dev: accuracy | dev: wrong accepted | held-out: $/doc | held-out: accuracy | held-out: wrong accepted | held-out: hallucination rate |
+|---|---|---|---|---|---|---|---|---|
+| born-digital | rules only | $0 | 96.4% | 20 | $0 | 40.5% | 19 | 18.9% |
+| born-digital | all Haiku, text + images | $0.00098 | 99.95% | 0 | $0.00133 | 99.93% | 1 | 0% |
+| born-digital | cascade: rules > text + images | $0.00045 | 99.95% | 0 | $0.00108 | 98.0% | 7 | 12.2% |
+| born-digital | cascade: rules > text > text + images | $0.00049 | 99.7% | 3 | $0.00162 | 98.0% | 7 | 12.2% |
+| scan | rules only, OCR text | $0 | 63.0% | 60 | $0 | 22.6% | 57 | 24.6% |
+| scan | all Haiku, page images | $0.00087 | 100% | 0 | $0.00126 | 99.78% | 1 | 0% |
+| scan | cascade: rules > images | $0.00082 | 98.6% | 4 | $0.00115 | 94.6% | 5 | 0% |
+| scan | cascade: rules > OCR text > images | $0.00145 | 97.6% | 15 | $0.00217 | 92.3% | 11 | 0% |
+
+Documents settled by the rules: 36 of 60 on dev, 7 of 30 on held-out (born-digital); 7 of 60 and 4 of 30 on scans.
+
+- **On dev, born-digital PDFs**, the rules settle 36 documents correctly enough that rules > text + images matches all-images (99.95%, 0 wrong accepted) at 46% of the cost. Putting a text-only stage in between saves nothing and keeps 3 wrong line-item names that pass every check.
+- **On the held-out set the result reverses.** The rules settle only 7 of 30 documents, so the cascade still costs 81% of all-images, and those 7 documents carry all of the difference: 98.0% accuracy instead of 99.93%, 7 wrong values accepted instead of 1, and a 12.2% hallucination rate instead of 0%. Every other document ends with the same text + images prediction as the all-images run.
+- **Why the checks miss them.** The checks were built to decide whether to trust a value that is on the page, not whether a whole document needs a better reader. A quote check passes whenever the rules quote a real line, even the wrong line for the field; the sums cover amounts only. On the dev set, 464 of the 1,127 values in the documents the rules settled are not covered by any sum (names, invoice numbers, dates, currencies, item descriptions), and a receipt whose subtotal is left empty has no sum check at all. On scans the same gap shows up as OCR misreadings: the quote matches the misread text, so the check passes.
+- **On scans a cascade does not pay** on either set: rules > images saves 6–9% and accepts 4–5 wrong values against 0–1 for all images; going through OCR text first costs more than all-images and accepts more errors.
+- The practical reading: a cheap first stage is only as safe as the checks behind it, and these checks were not written to judge a layout the rules have never seen. On documents like the held-out set, send everything to the model with page images.
+
 ## Decisions
 
 | | |
@@ -142,6 +168,7 @@ Everything above was built and tuned on the dev set, so it can flatter the metho
 | Scan-like copies; OCR output cached as text | [ADR-0009](docs/adr/0009-scans-and-ocr.md) |
 | Public data through importers, never committed | [ADR-0010](docs/adr/0010-public-data-importers.md) |
 | Claude extractor: structured output, cost estimate, spending guard, batches | [ADR-0011](docs/adr/0011-claude-extractor.md) |
+| Cascade that escalates whole documents on gold-free doubts | [ADR-0012](docs/adr/0012-cascade.md) |
 
 ## Next
 
@@ -149,6 +176,7 @@ Everything above was built and tuned on the dev set, so it can flatter the metho
 - A larger model where Haiku still errs, each run with its cost estimated first (estimates are upper bounds; the four dev runs cost 62–79% of them).
 - For quotes whose digits OCR misread, a second text source (another OCR engine, or the model's own page transcription checked by a different route) instead of review.
 - Model runs on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with Haiku: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
+- A cascade gate that does not trust the rules on a layout they were not written for (for example, escalate every document whose layout matches no rule template), measured on a new held-out set, since this one has now informed the idea.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.
 

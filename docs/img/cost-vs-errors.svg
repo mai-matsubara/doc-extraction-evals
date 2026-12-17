@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 790" width="960" height="790" role="img" aria-label="Cost per document against wrong values accepted without review, four panels. Dev set, 60 documents, Born-digital PDF, rules: $0.00000 per document, 20 wrong accepted, accuracy 96.4%; Dev set, 60 documents, Born-digital PDF, all text: $0.00094 per document, 4 wrong accepted, accuracy 99.5%; Dev set, 60 documents, Born-digital PDF, all text+images: $0.00098 per document, 0 wrong accepted, accuracy 99.95%; Dev set, 60 documents, Born-digital PDF, rules → text → images: $0.00049 per document, 3 wrong accepted, accuracy 99.7%; Dev set, 60 documents, Born-digital PDF, rules → text+images: $0.00045 per document, 0 wrong accepted, accuracy 99.95%; Dev set, 60 documents, Scan, rules on OCR: $0.00000 per document, 60 wrong accepted, accuracy 63.0%; Dev set, 60 documents, Scan, all OCR text: $0.00104 per document, 30 wrong accepted, accuracy 90.0%; Dev set, 60 documents, Scan, all images: $0.00087 per document, 0 wrong accepted, accuracy 100.0%; Dev set, 60 documents, Scan, rules → OCR → images: $0.00145 per document, 15 wrong accepted, accuracy 97.6%; Dev set, 60 documents, Scan, rules → images: $0.00082 per document, 4 wrong accepted, accuracy 98.6%; Held-out set, 30 documents, Born-digital PDF, rules: $0.00000 per document, 19 wrong accepted, accuracy 40.5%; Held-out set, 30 documents, Born-digital PDF, all text: $0.00142 per document, 1 wrong accepted, accuracy 99.8%; Held-out set, 30 documents, Born-digital PDF, all text+images: $0.00133 per document, 1 wrong accepted, accuracy 99.9%; Held-out set, 30 documents, Born-digital PDF, rules → text → images: $0.00162 per document, 7 wrong accepted, accuracy 98.0%; Held-out set, 30 documents, Born-digital PDF, rules → text+images: $0.00108 per document, 7 wrong accepted, accuracy 98.0%; Held-out set, 30 documents, Scan, rules on OCR: $0.00000 per document, 57 wrong accepted, accuracy 22.6%; Held-out set, 30 documents, Scan, all OCR text: $0.00133 per document, 34 wrong accepted, accuracy 83.6%; Held-out set, 30 documents, Scan, all images: $0.00126 per document, 1 wrong accepted, accuracy 99.8%; Held-out set, 30 documents, Scan, rules → OCR → images: $0.00217 per document, 11 wrong accepted, accuracy 92.3%; Held-out set, 30 documents, Scan, rules → images: $0.00115 per document, 5 wrong accepted, accuracy 94.6%.">
+  <title>Cost per document against wrong values accepted without review</title>
+  <rect x="0" y="0" width="960" height="790" rx="14" fill="#ffffff"/>
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#06222e">
+    <text x="20" y="34" font-size="17" font-weight="700">A cascade saves money on the dev set and loses accuracy on the held-out set</text>
+    <text x="20" y="56" font-size="12.5">Cost per document (x) against wrong values accepted without review (y); ↑ = above the scale; the keys give field accuracy. Re-scored from recorded Claude Haiku 5.5 runs.</text>
+    <text x="50" y="90" font-size="14" font-weight="700">Dev set, 60 documents · Born-digital PDF</text>
+    <rect x="50" y="100" width="400" height="210" fill="#ffffff" stroke="#d5e3e8"/>
+    <line x1="50" y1="310.0" x2="450" y2="310.0" stroke="#eef3f5"/>
+    <text x="44" y="314.0" font-size="11" text-anchor="end" fill="#4a6470">0</text>
+    <line x1="50" y1="251.7" x2="450" y2="251.7" stroke="#eef3f5"/>
+    <text x="44" y="255.7" font-size="11" text-anchor="end" fill="#4a6470">10</text>
+    <line x1="50" y1="193.3" x2="450" y2="193.3" stroke="#eef3f5"/>
+    <text x="44" y="197.3" font-size="11" text-anchor="end" fill="#4a6470">20</text>
+    <line x1="50" y1="135.0" x2="450" y2="135.0" stroke="#eef3f5"/>
+    <text x="44" y="139.0" font-size="11" text-anchor="end" fill="#4a6470">30</text>
+    <text x="50.0" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0000</text>
+    <text x="133.3" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0005</text>
+    <text x="216.7" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0010</text>
+    <text x="300.0" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0015</text>
+    <text x="383.3" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0020</text>
+    <circle cx="50.0" cy="193.3" r="5" fill="#7a8f99"/>
+    <text x="46.0" y="183.3" font-size="12" font-weight="700" fill="#7a8f99">A</text>
+    <text x="50" y="344" font-size="11.5"><tspan font-weight="700" fill="#7a8f99">A</tspan> rules: 20 wrong, 96.4%</text>
+    <circle cx="206.7" cy="286.7" r="5" fill="#06222e"/>
+    <text x="202.7" y="276.7" font-size="12" font-weight="700" fill="#06222e">B</text>
+    <text x="50" y="359" font-size="11.5"><tspan font-weight="700" fill="#06222e">B</tspan> all text: 4 wrong, 99.5%</text>
+    <circle cx="213.3" cy="310.0" r="5" fill="#06222e"/>
+    <text x="221.3" y="306.0" font-size="12" font-weight="700" fill="#06222e">C</text>
+    <text x="50" y="374" font-size="11.5"><tspan font-weight="700" fill="#06222e">C</tspan> all text+images: 0 wrong, 99.95%</text>
+    <rect x="125.7" y="286.5" width="12" height="12" fill="#ff2e7e" transform="rotate(45 131.7 292.5)"/>
+    <text x="127.7" y="282.5" font-size="12" font-weight="700" fill="#ff2e7e">D</text>
+    <text x="250" y="344" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">D</tspan> rules → text → images: 3 wrong, 99.7%</text>
+    <rect x="119.0" y="304.0" width="12" height="12" fill="#ff2e7e" transform="rotate(45 125.0 310.0)"/>
+    <text x="109.0" y="314.0" font-size="12" font-weight="700" fill="#ff2e7e">E</text>
+    <text x="250" y="359" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">E</tspan> rules → text+images: 0 wrong, 99.95%</text>
+    <text x="520" y="90" font-size="14" font-weight="700">Dev set, 60 documents · Scan</text>
+    <rect x="520" y="100" width="400" height="210" fill="#ffffff" stroke="#d5e3e8"/>
+    <line x1="520" y1="310.0" x2="920" y2="310.0" stroke="#eef3f5"/>
+    <text x="514" y="314.0" font-size="11" text-anchor="end" fill="#4a6470">0</text>
+    <line x1="520" y1="251.7" x2="920" y2="251.7" stroke="#eef3f5"/>
+    <text x="514" y="255.7" font-size="11" text-anchor="end" fill="#4a6470">10</text>
+    <line x1="520" y1="193.3" x2="920" y2="193.3" stroke="#eef3f5"/>
+    <text x="514" y="197.3" font-size="11" text-anchor="end" fill="#4a6470">20</text>
+    <line x1="520" y1="135.0" x2="920" y2="135.0" stroke="#eef3f5"/>
+    <text x="514" y="139.0" font-size="11" text-anchor="end" fill="#4a6470">30</text>
+    <text x="520.0" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0000</text>
+    <text x="603.3" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0005</text>
+    <text x="686.7" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0010</text>
+    <text x="770.0" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0015</text>
+    <text x="853.3" y="325" font-size="11" text-anchor="middle" fill="#4a6470">$0.0020</text>
+    <circle cx="520.0" cy="100.0" r="5" fill="#7a8f99"/>
+    <text x="528.0" y="112.0" font-size="12" font-weight="700" fill="#7a8f99">A</text>
+    <text x="520" y="344" font-size="11.5"><tspan font-weight="700" fill="#7a8f99">A</tspan> rules on OCR: 60 wrong ↑, 63.0%</text>
+    <circle cx="693.3" cy="135.0" r="5" fill="#06222e"/>
+    <text x="689.3" y="125.0" font-size="12" font-weight="700" fill="#06222e">B</text>
+    <text x="520" y="359" font-size="11.5"><tspan font-weight="700" fill="#06222e">B</tspan> all OCR text: 30 wrong, 90.0%</text>
+    <circle cx="665.0" cy="310.0" r="5" fill="#06222e"/>
+    <text x="661.0" y="300.0" font-size="12" font-weight="700" fill="#06222e">C</text>
+    <text x="520" y="374" font-size="11.5"><tspan font-weight="700" fill="#06222e">C</tspan> all images: 0 wrong, 100.0%</text>
+    <rect x="755.7" y="216.5" width="12" height="12" fill="#ff2e7e" transform="rotate(45 761.7 222.5)"/>
+    <text x="757.7" y="212.5" font-size="12" font-weight="700" fill="#ff2e7e">D</text>
+    <text x="720" y="344" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">D</tspan> rules → OCR → images: 15 wrong, 97.6%</text>
+    <rect x="650.7" y="280.7" width="12" height="12" fill="#ff2e7e" transform="rotate(45 656.7 286.7)"/>
+    <text x="652.7" y="276.7" font-size="12" font-weight="700" fill="#ff2e7e">E</text>
+    <text x="720" y="359" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">E</tspan> rules → images: 4 wrong, 98.6%</text>
+    <text x="50" y="435" font-size="14" font-weight="700">Held-out set, 30 documents · Born-digital PDF</text>
+    <rect x="50" y="445" width="400" height="210" fill="#ffffff" stroke="#d5e3e8"/>
+    <line x1="50" y1="655.0" x2="450" y2="655.0" stroke="#eef3f5"/>
+    <text x="44" y="659.0" font-size="11" text-anchor="end" fill="#4a6470">0</text>
+    <line x1="50" y1="596.7" x2="450" y2="596.7" stroke="#eef3f5"/>
+    <text x="44" y="600.7" font-size="11" text-anchor="end" fill="#4a6470">10</text>
+    <line x1="50" y1="538.3" x2="450" y2="538.3" stroke="#eef3f5"/>
+    <text x="44" y="542.3" font-size="11" text-anchor="end" fill="#4a6470">20</text>
+    <line x1="50" y1="480.0" x2="450" y2="480.0" stroke="#eef3f5"/>
+    <text x="44" y="484.0" font-size="11" text-anchor="end" fill="#4a6470">30</text>
+    <text x="50.0" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0000</text>
+    <text x="133.3" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0005</text>
+    <text x="216.7" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0010</text>
+    <text x="300.0" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0015</text>
+    <text x="383.3" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0020</text>
+    <circle cx="50.0" cy="544.2" r="5" fill="#7a8f99"/>
+    <text x="46.0" y="534.2" font-size="12" font-weight="700" fill="#7a8f99">A</text>
+    <text x="50" y="689" font-size="11.5"><tspan font-weight="700" fill="#7a8f99">A</tspan> rules: 19 wrong, 40.5%</text>
+    <circle cx="286.7" cy="649.2" r="5" fill="#06222e"/>
+    <text x="290.7" y="641.2" font-size="12" font-weight="700" fill="#06222e">B</text>
+    <text x="50" y="704" font-size="11.5"><tspan font-weight="700" fill="#06222e">B</tspan> all text: 1 wrong, 99.8%</text>
+    <circle cx="271.7" cy="649.2" r="5" fill="#06222e"/>
+    <text x="257.7" y="641.2" font-size="12" font-weight="700" fill="#06222e">C</text>
+    <text x="50" y="719" font-size="11.5"><tspan font-weight="700" fill="#06222e">C</tspan> all text+images: 1 wrong, 99.9%</text>
+    <rect x="314.0" y="608.2" width="12" height="12" fill="#ff2e7e" transform="rotate(45 320.0 614.2)"/>
+    <text x="316.0" y="604.2" font-size="12" font-weight="700" fill="#ff2e7e">D</text>
+    <text x="250" y="689" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">D</tspan> rules → text → images: 7 wrong, 98.0%</text>
+    <rect x="224.0" y="608.2" width="12" height="12" fill="#ff2e7e" transform="rotate(45 230.0 614.2)"/>
+    <text x="226.0" y="604.2" font-size="12" font-weight="700" fill="#ff2e7e">E</text>
+    <text x="250" y="704" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">E</tspan> rules → text+images: 7 wrong, 98.0%</text>
+    <text x="520" y="435" font-size="14" font-weight="700">Held-out set, 30 documents · Scan</text>
+    <rect x="520" y="445" width="400" height="210" fill="#ffffff" stroke="#d5e3e8"/>
+    <line x1="520" y1="655.0" x2="920" y2="655.0" stroke="#eef3f5"/>
+    <text x="514" y="659.0" font-size="11" text-anchor="end" fill="#4a6470">0</text>
+    <line x1="520" y1="596.7" x2="920" y2="596.7" stroke="#eef3f5"/>
+    <text x="514" y="600.7" font-size="11" text-anchor="end" fill="#4a6470">10</text>
+    <line x1="520" y1="538.3" x2="920" y2="538.3" stroke="#eef3f5"/>
+    <text x="514" y="542.3" font-size="11" text-anchor="end" fill="#4a6470">20</text>
+    <line x1="520" y1="480.0" x2="920" y2="480.0" stroke="#eef3f5"/>
+    <text x="514" y="484.0" font-size="11" text-anchor="end" fill="#4a6470">30</text>
+    <text x="520.0" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0000</text>
+    <text x="603.3" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0005</text>
+    <text x="686.7" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0010</text>
+    <text x="770.0" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0015</text>
+    <text x="853.3" y="670" font-size="11" text-anchor="middle" fill="#4a6470">$0.0020</text>
+    <circle cx="520.0" cy="445.0" r="5" fill="#7a8f99"/>
+    <text x="528.0" y="457.0" font-size="12" font-weight="700" fill="#7a8f99">A</text>
+    <text x="520" y="689" font-size="11.5"><tspan font-weight="700" fill="#7a8f99">A</tspan> rules on OCR: 57 wrong ↑, 22.6%</text>
+    <circle cx="741.7" cy="456.7" r="5" fill="#06222e"/>
+    <text x="737.7" y="446.7" font-size="12" font-weight="700" fill="#06222e">B</text>
+    <text x="520" y="704" font-size="11.5"><tspan font-weight="700" fill="#06222e">B</tspan> all OCR text: 34 wrong, 83.6%</text>
+    <circle cx="730.0" cy="649.2" r="5" fill="#06222e"/>
+    <text x="726.0" y="639.2" font-size="12" font-weight="700" fill="#06222e">C</text>
+    <text x="520" y="719" font-size="11.5"><tspan font-weight="700" fill="#06222e">C</tspan> all images: 1 wrong, 99.8%</text>
+    <rect x="875.7" y="584.8" width="12" height="12" fill="#ff2e7e" transform="rotate(45 881.7 590.8)"/>
+    <text x="877.7" y="580.8" font-size="12" font-weight="700" fill="#ff2e7e">D</text>
+    <text x="720" y="689" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">D</tspan> rules → OCR → images: 11 wrong, 92.3%</text>
+    <rect x="705.7" y="619.8" width="12" height="12" fill="#ff2e7e" transform="rotate(45 711.7 625.8)"/>
+    <text x="707.7" y="615.8" font-size="12" font-weight="700" fill="#ff2e7e">E</text>
+    <text x="720" y="704" font-size="11.5"><tspan font-weight="700" fill="#ff2e7e">E</tspan> rules → images: 5 wrong, 94.6%</text>
+    <circle cx="56" cy="768" r="5" fill="#7a8f99"/><text x="68" y="772" font-size="12">rules only (free)</text>
+    <circle cx="196" cy="768" r="5" fill="#06222e"/><text x="208" y="772" font-size="12">every document to Haiku</text>
+    <rect x="370" y="762" width="12" height="12" fill="#ff2e7e" transform="rotate(45 376 768)"/><text x="390" y="772" font-size="12">cascade: Haiku only for documents the checks doubt (ADR-0012)</text>
+  </g>
+</svg>
