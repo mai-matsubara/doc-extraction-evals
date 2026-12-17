@@ -8,6 +8,7 @@ uses the existing types.
 
 from __future__ import annotations
 
+from collections import Counter
 from decimal import Decimal
 from typing import Any
 
@@ -54,8 +55,30 @@ def canonical(spec: FieldSpec, value: Any) -> Any:
     return n.norm_text(value)
 
 
+def token_f1(a: str, b: str) -> float:
+    """SQuAD-style token F1 between two normalized texts."""
+    ta, tb = a.split(), b.split()
+    if not ta or not tb:
+        return 0.0
+    common = Counter(ta) & Counter(tb)
+    same = sum(common.values())
+    if same == 0:
+        return 0.0
+    precision, recall = same / len(tb), same / len(ta)
+    return 2 * precision * recall / (precision + recall)
+
+
 def same_value(spec: FieldSpec, gold: Any, pred: Any, tol: Tolerances) -> bool:
-    """True if ``pred`` equals ``gold`` for this field type. Raises Unparseable for pred."""
+    """True if ``pred`` equals ``gold`` for this field type. Raises Unparseable for pred.
+
+    ``clause`` fields hold a span of contract text. Gold may list several
+    acceptable spans; a prediction is right if its token F1 with any of them
+    reaches ``tol.clause_f1``.
+    """
+    if spec.type == "clause":
+        p = n.norm_text(pred)
+        golds = gold if isinstance(gold, list) else [gold]
+        return any(token_f1(n.norm_text(g), p) >= tol.clause_f1 for g in golds)
     g = canonical(spec, gold)
     p = canonical(spec, pred)
     if spec.type == "money":

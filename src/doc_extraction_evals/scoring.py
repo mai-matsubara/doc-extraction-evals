@@ -72,6 +72,8 @@ class DocScore:
 
 
 def _present(v: Any) -> bool:
+    if isinstance(v, list):
+        return any(_present(x) for x in v)
     return v is not None and not (isinstance(v, str) and not v.strip())
 
 

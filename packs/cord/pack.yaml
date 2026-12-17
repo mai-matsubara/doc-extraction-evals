@@ -1,0 +1,63 @@
+# Task pack: CORD shop receipts (public data, photographs).
+#
+# The documents are photos, so they have no text layer: read them with the
+# annotated words that ship with CORD (written to <docset>/ocr/ by dex-import),
+# with Tesseract, or with a model that reads images. Amounts are Indonesian
+# rupiah written with dots as thousands separators ("25.000" is 25000).
+name: cord
+version: 1
+description: >-
+  Photographed shop receipts with word-level annotations. Gold values are the
+  annotated words for the total, subtotal, tax and each item's name, count and
+  price. The data is not in this repository; dex-import converts a download.
+source:
+  kind: public
+  adapter: cord
+  url: https://github.com/clovaai/cord
+  license: CC BY 4.0 (check the dataset page before use)
+  citation: >-
+    Park et al., "CORD: A Consolidated Receipt Dataset for Post-OCR Parsing",
+    Document Intelligence Workshop at NeurIPS 2019.
+
+tolerances:
+  money_abs: 0.01
+  number_rel: 0.001
+
+doc_types:
+  receipt:
+    description: A shop or restaurant receipt.
+    fields:
+      total:
+        type: money
+        description: >-
+          The final amount to pay. Write rupiah amounts as plain numbers; "25.000" is 25000.
+      subtotal:
+        type: money
+        required: false
+        description: The amount before tax and service charges, if printed.
+      tax:
+        type: money
+        required: false
+        description: The tax amount, if printed. Not the tax rate.
+    line_items:
+      description: Each item bought, in printed order. Skip lines that only add notes.
+      key: description
+      fields:
+        description:
+          type: text
+          description: The item name as printed.
+        quantity:
+          type: number
+          required: false
+          description: How many were bought, if printed.
+        amount:
+          type: money
+          description: The price printed on the item's line.
+    # No consistency checks yet: whether item prices add up to the subtotal on
+    # CORD receipts (discounts, service charges) is checked on real data first.
+
+routing:
+  require_grounded_quote: true
+  require_value_in_quote: true
+  require_checks_pass: true
+  accept_null_for_optional: false

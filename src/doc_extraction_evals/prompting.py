@@ -26,23 +26,33 @@ _JSON_TYPE = {
     "bool": "boolean",
 }
 
+# Only schema features that structured outputs accept: no minimum/maximum, no
+# pattern, nullable values written as anyOf with null.
+NULL = {"type": "null"}
 EVIDENCE = {
-    "type": ["object", "null"],
-    "properties": {
-        "page": {"type": "integer", "minimum": 1},
-        "quote": {"type": "string"},
-    },
-    "required": ["page", "quote"],
-    "additionalProperties": False,
+    "anyOf": [
+        {
+            "type": "object",
+            "properties": {
+                "page": {"type": "integer", "description": "1-based page number"},
+                "quote": {"type": "string"},
+            },
+            "required": ["page", "quote"],
+            "additionalProperties": False,
+        },
+        NULL,
+    ]
 }
 
 
 def _value_schema(spec: FieldSpec, style: SchemaStyle) -> dict[str, Any]:
-    schema: dict[str, Any] = {"type": [_JSON_TYPE.get(spec.type, "string"), "null"]}
     if spec.type == "enum":
-        schema["enum"] = [*(spec.values or []), None]
-    if spec.type == "date":
-        schema["pattern"] = r"^\d{4}-\d{2}-\d{2}$"
+        base: dict[str, Any] = {"type": "string", "enum": list(spec.values or [])}
+    elif spec.type == "date":
+        base = {"type": "string", "format": "date"}
+    else:
+        base = {"type": _JSON_TYPE.get(spec.type, "string")}
+    schema: dict[str, Any] = {"anyOf": [base, NULL]}
     if style == "described":
         schema["description"] = spec.description
     return schema
@@ -54,7 +64,7 @@ def _field_schema(spec: FieldSpec, style: SchemaStyle) -> dict[str, Any]:
         "properties": {
             "value": _value_schema(spec, style),
             "evidence": EVIDENCE,
-            "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            "confidence": {"type": "number", "description": "0 to 1"},
         },
         "required": ["value", "evidence", "confidence"],
         "additionalProperties": False,
@@ -109,6 +119,11 @@ def instructions(pack: Pack, doc_type: str, style: SchemaStyle = "described") ->
         ),
         "Write dates as YYYY-MM-DD and amounts as plain numbers without currency symbols.",
     ]
+    if any(spec.type == "clause" for spec in dt.fields.values()):
+        lines.append(
+            "For clause fields, the value is the clause text itself, copied from the document; "
+            "the quote is the same text or its first sentence."
+        )
     if style == "described":
         lines.append("Fields:")
         lines += [f"- {name}: {spec.description}" for name, spec in dt.fields.items()]

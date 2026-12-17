@@ -133,7 +133,10 @@ def test_output_schema_styles(pack):
         "description"
         not in bare["properties"]["fields"]["properties"]["due_date"]["properties"]["value"]
     )
-    assert "null" in fields["tax"]["properties"]["value"]["type"]
+    assert {"type": "null"} in fields["tax"]["properties"]["value"]["anyOf"]
+    text = json.dumps(described)
+    for unsupported in ("minimum", "maximum", "pattern", "minLength", "maxLength"):
+        assert f'"{unsupported}"' not in text  # structured outputs reject these
     assert "line_items" in described["required"]
     json.dumps(described)  # serialisable
     assert "Do not compute or guess" in instructions(pack, "receipt")

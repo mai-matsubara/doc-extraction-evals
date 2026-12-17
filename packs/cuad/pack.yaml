@@ -1,0 +1,57 @@
+# Task pack: clauses from commercial contracts (public data, CUAD).
+#
+# Each field is a passage of contract text ("clause" type): a prediction is
+# right when its token F1 with one of the passages lawyers marked reaches
+# tolerances.clause_f1. Gold is absent when the contract has no such clause.
+name: cuad
+version: 1
+description: >-
+  A few clause types from CUAD contracts, laid out as text PDFs with known
+  positions. The data is not in this repository; dex-import converts a download.
+source:
+  kind: public
+  adapter: cuad
+  url: https://www.atticusprojectai.org/cuad
+  license: CC BY 4.0 (check the dataset page before use)
+  citation: >-
+    Hendrycks et al., "CUAD: An Expert-Annotated NLP Dataset for Legal Contract
+    Review", NeurIPS 2021 Datasets and Benchmarks.
+
+tolerances:
+  clause_f1: 0.5
+
+doc_types:
+  contract:
+    description: A commercial agreement between two or more parties.
+    fields:
+      agreement_date:
+        type: clause
+        required: false
+        description: The text giving the date the contract was made or signed.
+      governing_law:
+        type: clause
+        required: false
+        description: The clause naming which state's or country's law governs the contract.
+      expiration_date:
+        type: clause
+        required: false
+        description: The text saying when the initial term of the contract ends.
+      renewal_term:
+        type: clause
+        required: false
+        description: The clause on renewing the contract after its initial term, and for how long.
+      termination_for_convenience:
+        type: clause
+        required: false
+        description: >-
+          The clause letting a party end the contract without cause, usually by giving notice.
+      cap_on_liability:
+        type: clause
+        required: false
+        description: The clause limiting how much a party can be liable for.
+
+routing:
+  require_grounded_quote: true
+  require_value_in_quote: true
+  require_checks_pass: true
+  accept_null_for_optional: false

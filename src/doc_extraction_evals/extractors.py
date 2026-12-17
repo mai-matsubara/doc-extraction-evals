@@ -60,8 +60,9 @@ class Extractor(Protocol):
 def gold_to_prediction(gold: GoldDoc) -> Prediction:
     def pf(g) -> PredField:
         ev = g.evidence[0] if g.evidence else None
+        value = g.value[0] if isinstance(g.value, list) and g.value else g.value
         return PredField(
-            value=g.value,
+            value=value,
             confidence=1.0,
             evidence=Evidence(page=ev.page, quote=ev.quote) if ev else None,
         )
@@ -146,6 +147,22 @@ class PerturbedOracle:
         return Extraction(pred, meta={"mistakes": applied})
 
 
+def replay_record(doc_id: str, extractor: Any, result: Extraction) -> dict[str, Any]:
+    """One line of the replay format that :class:`ReplayExtractor` reads."""
+    return {
+        "doc_id": doc_id,
+        "extractor": extractor.name,
+        "config": extractor.config,
+        "prediction": result.prediction.model_dump(mode="json"),
+        "input_tokens": result.input_tokens,
+        "output_tokens": result.output_tokens,
+        "cost_usd": result.cost_usd,
+        "latency_ms": result.latency_ms,
+        "error": result.error,
+        "meta": result.meta,
+    }
+
+
 class ReplayExtractor:
     """Predictions recorded earlier: JSONL lines ``{"doc_id", "prediction", ...usage}``."""
 
@@ -173,6 +190,7 @@ class ReplayExtractor:
             cost_usd=rec.get("cost_usd", 0.0),
             latency_ms=rec.get("latency_ms"),
             error=rec.get("error"),
+            meta=rec.get("meta") or {},
         )
 
 
@@ -300,7 +318,11 @@ def _date_value(text: str, month_first: bool) -> str | None:
 
 
 def make_extractor(spec: str, pack: Pack | None = None) -> Extractor:
-    """Build an extractor from a CLI string: oracle, rules, perturbed[:seed[:rate]], replay:path."""
+    """Build an extractor from a CLI string.
+
+    ``oracle``, ``rules``, ``perturbed[:seed[:rate]]``, ``replay:<path>``, or
+    ``claude:<model>[:<input_mode>[:<schema_style>[:<effort>]]]`` (calls the API).
+    """
     kind, _, rest = spec.partition(":")
     if kind == "oracle":
         return OracleExtractor()
@@ -313,4 +335,12 @@ def make_extractor(spec: str, pack: Pack | None = None) -> Extractor:
         )
     if kind == "replay":
         return ReplayExtractor(rest)
+    if kind == "claude":
+        from doc_extraction_evals.claude import ClaudeExtractor
+
+        if pack is None:
+            raise SystemExit("the claude extractor needs a pack")
+        parts = [p for p in rest.split(":") if p]
+        keys = ["model", "input_mode", "schema_style", "effort"]
+        return ClaudeExtractor(pack, **dict(zip(keys, parts, strict=False)))
     raise SystemExit(f"unknown extractor {spec!r}")

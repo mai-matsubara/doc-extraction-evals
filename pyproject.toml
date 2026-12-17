@@ -9,6 +9,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.22.0",
     "opentelemetry-sdk>=1.46.1",
     "pydantic>=2.14.4",
     "pypdfium2>=5.15.2",
@@ -22,6 +23,8 @@ dex-extract = "doc_extraction_evals.cli:extract_main"
 dex-eval = "doc_extraction_evals.runner:main"
 dex-report = "doc_extraction_evals.report:main"
 dex-gate = "doc_extraction_evals.gate:main"
+dex-import = "doc_extraction_evals.public.cli:main"
+dex-claude = "doc_extraction_evals.claude_cli:main"
 
 [project.optional-dependencies]
 otlp = [

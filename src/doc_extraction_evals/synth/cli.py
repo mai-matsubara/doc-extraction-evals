@@ -9,6 +9,7 @@ from pathlib import Path
 from doc_extraction_evals.docset import fingerprint, write_docset
 from doc_extraction_evals.pack import PACKS_DIR, load_pack
 from doc_extraction_evals.synth import invoices
+from doc_extraction_evals.synth.scan import scan_docset
 
 GENERATORS = {"invoices": invoices.generate}
 
@@ -41,6 +42,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--count", type=int, help="override the split's document count")
     ap.add_argument("--out", help="output folder (default data/<pack>-<split>)")
     ap.add_argument(
+        "--scan",
+        action="store_true",
+        help="also write a scan-like, image-only copy to <out>-scan (ADR-0009)",
+    )
+    ap.add_argument(
         "--write-fingerprint",
         action="store_true",
         help="record hashes in packs/<pack>/expected/<split>.json (after an intended change)",
@@ -49,6 +55,14 @@ def main(argv: list[str] | None = None) -> None:
     out = args.out or f"data/{args.pack}-{args.split}"
     root = generate_split(args.pack, args.split, out, seed=args.seed, count=args.count)
     print(f"wrote {root}")
+    if args.scan:
+        seed = (
+            args.seed
+            if args.seed is not None
+            else load_pack(args.pack).source.splits[args.split].seed
+        )
+        scanned = scan_docset(root, f"{root}-scan", seed=seed)
+        print(f"wrote {scanned}")
     if args.write_fingerprint:
         target = PACKS_DIR / args.pack / "expected" / f"{args.split}.json"
         target.parent.mkdir(parents=True, exist_ok=True)

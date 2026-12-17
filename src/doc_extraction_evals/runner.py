@@ -24,7 +24,14 @@ from typing import Any
 from doc_extraction_evals import telemetry
 from doc_extraction_evals.docset import DocSet, Prediction
 from doc_extraction_evals.doctext import pdf_pages
-from doc_extraction_evals.extractors import DocInput, Extraction, Extractor, make_extractor
+from doc_extraction_evals.extractors import (
+    DocInput,
+    Extraction,
+    Extractor,
+    make_extractor,
+    replay_record,
+)
+from doc_extraction_evals.ocr import ocr_pages
 from doc_extraction_evals.pack import Pack, load_pack
 from doc_extraction_evals.scoring import FieldRow, score_document
 
@@ -36,13 +43,26 @@ def run(
     out_dir: str | Path,
     run_id: str | None = None,
     limit: int | None = None,
+    text_source: str = "pdf",
+    ocr_cache: str | Path | None = None,
 ) -> Path:
+    """Run ``extractor`` over ``docset`` and score it.
+
+    ``text_source`` says where page text comes from, for the extractor and for
+    the evidence checks alike: ``pdf`` reads the text layer, ``ocr`` reads cached
+    Tesseract output (``<docset>/ocr/<doc_id>/`` unless ``ocr_cache`` is given)
+    and runs Tesseract for pages that are not cached yet.
+    """
+    if text_source not in ("pdf", "ocr"):
+        raise ValueError(f"text_source must be pdf or ocr, not {text_source!r}")
+    cache_root = Path(ocr_cache) if ocr_cache else docset.root / "ocr"
     telemetry.setup_tracing()
     run_id = run_id or f"{extractor.name.replace(':', '-')}-{dt.datetime.now():%Y%m%d-%H%M%S}"
     out = Path(out_dir) / run_id
     out.mkdir(parents=True, exist_ok=True)
     field_lines: list[str] = []
     doc_lines: list[str] = []
+    pred_lines: list[str] = []  # replay format (extractors.ReplayExtractor)
     entries = list(docset)[:limit] if limit else list(docset)
     for entry in entries:
         with telemetry.tracer().start_as_current_span(
@@ -55,8 +75,10 @@ def run(
             },
         ) as span:
             trace_id = telemetry.trace_id_hex(span)
-            with telemetry.stage("read_text", **{"dex.pages": entry.pages}):
-                pages = pdf_pages(docset.path(entry))
+            with telemetry.stage(
+                "read_text", **{"dex.pages": entry.pages, "dex.text_source": text_source}
+            ):
+                pages = _pages(docset, entry, text_source, cache_root)
             gold = docset.gold(entry)
             started = time.perf_counter()
             with telemetry.stage("extract") as ex_span:
@@ -84,6 +106,9 @@ def run(
                     default=str,
                 )
             )
+        if result.latency_ms is None:
+            result.latency_ms = round(wall_ms, 2)
+        pred_lines.append(json.dumps(replay_record(entry.doc_id, extractor, result), default=str))
         doc_lines.append(
             json.dumps(
                 {
@@ -109,6 +134,7 @@ def run(
         )
     (out / "fields.jsonl").write_text("\n".join(field_lines) + "\n")
     (out / "docs.jsonl").write_text("\n".join(doc_lines) + "\n")
+    (out / "predictions.jsonl").write_text("\n".join(pred_lines) + "\n")
     (out / "meta.json").write_text(
         json.dumps(
             {
@@ -117,6 +143,7 @@ def run(
                 "config": extractor.config,
                 "pack": pack.tag,
                 "docset": str(docset.root),
+                "text_source": text_source,
                 "documents": len(entries),
                 "created": dt.datetime.now().isoformat(timespec="seconds"),
             },
@@ -141,6 +168,31 @@ def to_field_rows(dicts: list[dict]) -> list[FieldRow]:
     return [FieldRow(**{k: d[k] for k in keep if k in d}) for d in dicts]
 
 
+def confirm_api_run(extractor: Any, docset: DocSet, args: Any) -> bool:
+    """Print the estimated cost; refuse above ``--max-usd``; run only with ``--yes``."""
+    from doc_extraction_evals.claude import estimate, guard
+
+    entries = list(docset)[: args.limit] if args.limit else list(docset)
+    docs = [
+        DocInput(e, docset.path(e), _pages(docset, e, args.text_source, args.ocr_cache))
+        for e in entries
+    ]
+    est = estimate(extractor, docs, count_tokens=extractor.input_mode != "text")
+    print(f"{extractor.name}: {est.line()}")
+    guard(est, args.max_usd)
+    if not args.yes:
+        print("estimate only; add --yes to run")
+        return False
+    return True
+
+
+def _pages(docset: DocSet, entry: Any, text_source: str, ocr_cache: str | Path | None):
+    if text_source == "ocr":
+        root = Path(ocr_cache) if ocr_cache else docset.root / "ocr"
+        return ocr_pages(docset.path(entry), root / entry.doc_id)
+    return pdf_pages(docset.path(entry))
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--pack", default="invoices")
@@ -153,15 +205,39 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", default="reports/runs")
     ap.add_argument("--run-id")
     ap.add_argument("--limit", type=int)
+    ap.add_argument(
+        "--text-source",
+        choices=["pdf", "ocr"],
+        default="pdf",
+        help="pdf: the text layer; ocr: Tesseract output, cached under <docset>/ocr/",
+    )
+    ap.add_argument("--ocr-cache", help="folder for cached OCR output (default <docset>/ocr)")
+    ap.add_argument(
+        "--max-usd",
+        type=float,
+        default=1.0,
+        help="API extractors: refuse a run whose estimated cost is above this (default 1.00)",
+    )
+    ap.add_argument(
+        "--yes",
+        action="store_true",
+        help="API extractors: run after printing the estimate (without it, only estimate)",
+    )
     args = ap.parse_args(argv)
     pack = load_pack(args.pack)
+    docset = DocSet(args.docset)
+    extractor = make_extractor(args.extractor, pack)
+    if args.extractor.startswith("claude") and not confirm_api_run(extractor, docset, args):
+        return
     out = run(
         pack,
-        DocSet(args.docset),
-        make_extractor(args.extractor, pack),
+        docset,
+        extractor,
         args.out,
         args.run_id,
         args.limit,
+        text_source=args.text_source,
+        ocr_cache=args.ocr_cache,
     )
     from doc_extraction_evals.report import render_report
 

@@ -12,3 +12,6 @@ One file per decision that shaped the project. Format: `0000-template.md`.
 | [0006](0006-opentelemetry-tracing.md) | One OpenTelemetry trace per document | Accepted |
 | [0007](0007-gate-and-holdout.md) | A baseline-relative regression gate with its own limit on hallucinations | Accepted |
 | [0008](0008-free-baselines.md) | Free baselines and no API in tests | Accepted |
+| [0009](0009-scans-and-ocr.md) | Scan-like copies, and OCR output stored as text | Accepted |
+| [0010](0010-public-data-importers.md) | Public data through importers, never committed | Accepted |
+| [0011](0011-claude-extractor.md) | A Claude extractor with structured output, cost estimates and a spending guard | Accepted |

@@ -11,7 +11,9 @@ Teams that turn invoices, receipts and contracts into structured data with an LL
 - **`dex-extract`**: give it a PDF; it returns every field with its value, the quote it was read from, whether that quote is really on the page and contains the value, whether the amounts add up, and a decision per field: `accept` or `review`.
 - **`dex-eval`**: runs an extractor over a labelled document set and scores every field.
 - **`dex-gate`**: compares a candidate run with a baseline and fails when the change makes things worse, with a separate limit on invented values.
-- **Task packs**: the document types, fields, consistency checks and review policy live in one YAML file (`packs/invoices/pack.yaml`). A new document family is a new pack, not new scoring code.
+- **`dex-claude`** and `--extractor claude:...`: a Claude-based extractor (text, page images or PDF in; schema-checked JSON out), with the expected cost printed before every run, a spending limit, and half-price batch runs.
+- **Task packs**: the document types, fields, consistency checks and review policy live in one YAML file. Three packs so far: synthetic invoices and receipts, photographed receipts (CORD) and contract clauses (CUAD). A new document family is a new pack, not new scoring code.
+- **Scans and OCR**: any synthetic set can be turned into a scan-like copy with identical labels; page text then comes from Tesseract, cached so runs repeat exactly.
 
 ```bash
 uv sync
@@ -21,6 +23,16 @@ uv run dex-eval --extractor rules --run-id rules     # -> reports/runs/rules/rep
 uv run dex-eval --extractor perturbed:1 --run-id perturbed
 uv run dex-gate reports/runs/rules reports/runs/perturbed   # exits 1: hallucinations rose
 uv run pytest                             # offline, no API key
+
+# a model run: prints the expected cost and stops; add --yes to run (refused above --max-usd)
+uv run dex-eval --extractor claude:haiku:text --run-id haiku-text
+uv run dex-claude estimate --extractor claude:sonnet:images --count   # counts input tokens (free)
+
+# scans, OCR and public data
+uv run dex-generate --scan                # also writes data/invoices-dev-scan (image-only PDFs)
+uv run dex-eval --docset data/invoices-dev-scan --text-source ocr --extractor rules   # needs tesseract
+uv run dex-import cord --src <downloaded CORD folder> --out data/cord --limit 50
+uv run dex-import cuad --src <downloaded CUAD_v1.json> --out data/cuad --limit 20 --max-pages 15
 ```
 
 ## How it is checked
@@ -57,20 +69,27 @@ Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts). N
 | One trace per document | [ADR-0006](docs/adr/0006-opentelemetry-tracing.md) |
 | Baseline-relative gate with a hallucination limit | [ADR-0007](docs/adr/0007-gate-and-holdout.md) |
 | Free baselines, no API in tests | [ADR-0008](docs/adr/0008-free-baselines.md) |
+| Scan-like copies; OCR output cached as text | [ADR-0009](docs/adr/0009-scans-and-ocr.md) |
+| Public data through importers, never committed | [ADR-0010](docs/adr/0010-public-data-importers.md) |
+| Claude extractor: structured output, cost estimate, spending guard, batches | [ADR-0011](docs/adr/0011-claude-extractor.md) |
 
 ## Next
 
-- Model extractors on the same harness: a small and a large model; text only vs. text plus page images; bare vs. described schema; one pass vs. classify-then-extract. Prompts are cached and runs batched; costs are recorded per document.
-- Scanned and photographed variants read through local OCR (Tesseract), with OCR output stored as fixtures so CI stays offline.
-- Public-data packs: receipts (CORD, CC BY 4.0) and contract clauses (CUAD, CC BY 4.0), downloaded by script and never committed.
+- First model runs, small model first: text vs. page images, bare vs. described schema, text layer vs. scan. Expected cost for the 60-document dev set with the small model is about $0.05 ($0.025 as a batch).
+- The same comparisons on CORD receipts and CUAD clauses once the data is downloaded and the importers are checked against it.
+- One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.
 
 ## Layout
 
 ```
-packs/invoices/pack.yaml     task definition; expected/ holds hashes of the generated dev set
+packs/invoices/pack.yaml     synthetic task; expected/ holds hashes of the generated dev set
+packs/cord/ packs/cuad/      public-data tasks (source, license, citation; data not included)
 src/doc_extraction_evals/
-  synth/                     generator (values -> PDF with recorded positions)
+  synth/                     generator (values -> PDF with recorded positions), scan-like copies
+  public/                    importers for downloaded public data (dex-import)
+  ocr.py                     Tesseract TSV -> page text with boxes, cached per page
+  claude.py claude_cli.py    Claude extractor, cost estimates, batches (dex-claude)
   pack.py docset.py          pack and document-set formats
   normalize.py compare.py    typed parsing and comparison
   doctext.py                 page text and glyph boxes (pypdfium2), quote search
@@ -80,6 +99,7 @@ src/doc_extraction_evals/
   prompting.py               output schema and instructions for model extractors
   runner.py report.py gate.py cli.py telemetry.py
 fixtures/replay/             recorded predictions for replay tests (simulated)
+tests/fixtures/              CORD- and CUAD-shaped samples (made-up content), API-shaped replies
 docs/adr/                    decisions
 ```
 

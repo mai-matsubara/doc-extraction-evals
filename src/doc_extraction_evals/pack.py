@@ -15,7 +15,9 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-FieldType = Literal["name", "id", "text", "date", "money", "number", "currency", "enum", "bool"]
+FieldType = Literal[
+    "name", "id", "text", "clause", "date", "money", "number", "currency", "enum", "bool"
+]
 
 PACKS_DIR = Path(__file__).resolve().parents[2] / "packs"
 
@@ -107,6 +109,7 @@ class DocTypeSpec(_Strict):
 class Tolerances(_Strict):
     money_abs: float = 0.01
     number_rel: float = 0.001
+    clause_f1: float = 0.5  # token F1 a ``clause`` prediction needs against a gold span
 
 
 class RoutingPolicy(_Strict):
@@ -124,6 +127,10 @@ class SplitSpec(_Strict):
 class SourceSpec(_Strict):
     kind: Literal["synthetic", "public"]
     generator: str | None = None
+    adapter: str | None = None  # public data: the importer that converts it (dex-import)
+    url: str | None = None
+    license: str | None = None
+    citation: str | None = None
     splits: dict[str, SplitSpec] = Field(default_factory=dict)
 
 
