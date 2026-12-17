@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument(
             "--output-tokens",
             type=int,
-            default=1_500,
+            default=2_000,
             help="assumed output tokens per document, thinking included",
         )
 

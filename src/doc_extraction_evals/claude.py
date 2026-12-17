@@ -34,7 +34,13 @@ import pypdfium2 as pdfium
 
 from doc_extraction_evals.extractors import DocInput, Extraction
 from doc_extraction_evals.pack import Pack
-from doc_extraction_evals.prompting import PROMPT_VERSION, SchemaStyle, instructions, output_schema
+from doc_extraction_evals.prompting import (
+    PROMPT_VERSION,
+    SchemaStyle,
+    instructions,
+    output_schema,
+    to_prediction,
+)
 
 InputMode = Literal["text", "images", "text+images", "pdf"]
 INPUT_MODES: tuple[str, ...] = ("text", "images", "text+images", "pdf")
@@ -253,7 +259,9 @@ class ClaudeExtractor:
             return Extraction(Prediction(), error="no text block in reply", **common)
         try:
             data = json.loads(text)
-            prediction = Prediction.model_validate({"doc_type": doc.entry.doc_type, **data})
+            prediction = Prediction.model_validate(
+                {"doc_type": doc.entry.doc_type, **to_prediction(data)}
+            )
         except ValueError as e:
             return Extraction(Prediction(), error=f"unparseable reply: {e}"[:300], **common)
         return Extraction(prediction, **common)
@@ -322,7 +330,7 @@ def estimate(
     extractor: ClaudeExtractor,
     docs: list[DocInput],
     *,
-    output_tokens_per_doc: int = 1_500,
+    output_tokens_per_doc: int = 2_000,
     count_tokens: bool = False,
     batch: bool = False,
 ) -> Estimate:
@@ -337,15 +345,20 @@ def estimate(
     for doc in docs:
         req = extractor.request(doc)
         if count_tokens:
+            # The output schema adds prompt tokens; counting without it undercounts
+            # (about 2.6K per invoice). Cache reads are priced as uncached: an upper bound.
             resp = extractor.client.messages.count_tokens(
-                model=req["model"], system=req["system"], messages=req["messages"]
+                model=req["model"],
+                system=req["system"],
+                messages=req["messages"],
+                output_config={"format": req["output_config"]["format"]},
             )
             tokens = resp.input_tokens
         elif extractor.input_mode == "text":
             chars = len(req["system"][0]["text"]) + sum(
                 len(b.get("text", "")) for b in req["messages"][0]["content"]
             )
-            tokens = int(chars / 3.5) + 300  # + the output schema
+            tokens = int(chars / 3.5) + 2_600  # + the output schema
         else:
             raise ValueError("image and PDF inputs need count_tokens=True to estimate")
         total_in += tokens

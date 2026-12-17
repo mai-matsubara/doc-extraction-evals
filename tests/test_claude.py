@@ -213,7 +213,7 @@ def test_estimates_and_guard(pack, three):
     rough = estimate(ex, three)
     counted = estimate(ex, three, count_tokens=True)
     assert not rough.counted and counted.counted
-    assert 0 < rough.cost_usd < 0.01 and rough.output_tokens == 4_500
+    assert 0 < rough.cost_usd < 0.01 and rough.output_tokens == 6_000
     assert estimate(ex, three, batch=True).cost_usd == pytest.approx(rough.cost_usd / 2)
     guard(rough, 1.0)
     with pytest.raises(OverBudget):
@@ -267,3 +267,34 @@ def test_batch_cli_submit_and_collect(dev_dir, tmp_path, monkeypatch, pack):
     lines = (tmp_path / "b" / "predictions.jsonl").read_text().splitlines()
     assert len(lines) == 3 and all(json.loads(x)["error"] is None for x in lines)
     DocSet(dev_dir)  # still readable
+
+
+def test_run_stops_once_spending_passes_the_limit(pack, dev, tmp_path):
+    ex = _DocIdInText(pack, "haiku", client=RecordedClient())
+    one_doc = cost_usd("claude-haiku-5-5", Usage(input_tokens=1800, output_tokens=900))
+    out = run(pack, dev, ex, tmp_path, "cap", limit=3, max_usd=one_doc * 0.5)
+    meta, _, docs = read_rows(out)
+    assert len(docs) == 1 and meta["stopped_early"] and meta["documents_run"] == 1
+
+
+def test_run_stops_when_every_request_fails(pack, dev, tmp_path):
+    class Broken:
+        name, config = "broken", {}
+
+        def extract(self, doc):
+            raise RuntimeError("400 bad schema")
+
+    meta, _, docs = read_rows(run(pack, dev, Broken(), tmp_path, "broken", limit=10))
+    assert meta["stopped_early"] and len(docs) == 3
+
+
+def test_recorded_haiku_run_rescores_offline(pack, dev, tmp_path):
+    """The first real model run (Haiku 5.5, text, 60 dev documents), replayed."""
+    rec = ROOT / "fixtures" / "replay" / "haiku-5-5-text-dev.jsonl"
+    _, fields, docs = read_rows(run(pack, dev, make_extractor(f"replay:{rec}"), tmp_path, "h"))
+    s = summarize(fields, docs)
+    assert s["accuracy"] == pytest.approx(0.9952, abs=1e-3)
+    assert s["header_accuracy"] == pytest.approx(0.9948, abs=1e-3)
+    assert s["hallucination_rate"] == 0.0
+    assert sum(f["accepted"] and f["outcome"] == "incorrect" for f in fields) == 5
+    assert s["cost_usd"] == pytest.approx(0.0567, abs=1e-4)

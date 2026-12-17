@@ -18,7 +18,7 @@ from typing import Any, Literal
 from doc_extraction_evals.pack import DocTypeSpec, FieldSpec, Pack
 
 SchemaStyle = Literal["bare", "described"]
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v3"  # v3: value/page/quote strings (grammar limits)
 
 _JSON_TYPE = {
     "money": "number",
@@ -26,35 +26,22 @@ _JSON_TYPE = {
     "bool": "boolean",
 }
 
-# Only schema features that structured outputs accept: no minimum/maximum, no
-# pattern, nullable values written as anyOf with null.
-NULL = {"type": "null"}
-EVIDENCE = {
-    "anyOf": [
-        {
-            "type": "object",
-            "properties": {
-                "page": {"type": "integer", "description": "1-based page number"},
-                "quote": {"type": "string"},
-            },
-            "required": ["page", "quote"],
-            "additionalProperties": False,
-        },
-        NULL,
-    ]
-}
+# Structured outputs compile the schema into a grammar, with limits: at most
+# 16 nullable or union-typed parameters, and a bounded grammar size. An
+# invoice with line items exceeds both if every field is a typed, nullable
+# object. So each field is three plain parameters: the value written as a
+# string ("" when absent), the page (0 when absent) and the quote ("" when
+# absent). Values are parsed by type when scored, as any extractor's are.
+# ``to_prediction`` turns this back into the prediction shape.
 
 
 def _value_schema(spec: FieldSpec, style: SchemaStyle) -> dict[str, Any]:
-    if spec.type == "enum":
-        base: dict[str, Any] = {"type": "string", "enum": list(spec.values or [])}
-    elif spec.type == "date":
-        base = {"type": "string", "format": "date"}
-    else:
-        base = {"type": _JSON_TYPE.get(spec.type, "string")}
-    schema: dict[str, Any] = {"anyOf": [base, NULL]}
+    schema: dict[str, Any] = {"type": "string"}
     if style == "described":
-        schema["description"] = spec.description
+        hint = spec.description
+        if spec.type == "enum":
+            hint += f" One of: {', '.join(spec.values or [])}."
+        schema["description"] = hint
     return schema
 
 
@@ -63,12 +50,37 @@ def _field_schema(spec: FieldSpec, style: SchemaStyle) -> dict[str, Any]:
         "type": "object",
         "properties": {
             "value": _value_schema(spec, style),
-            "evidence": EVIDENCE,
-            "confidence": {"type": "number", "description": "0 to 1"},
+            "page": {"type": "integer"},
+            "quote": {"type": "string"},
         },
-        "required": ["value", "evidence", "confidence"],
+        "required": ["value", "page", "quote"],
         "additionalProperties": False,
     }
+
+
+def _to_field(raw: dict[str, Any]) -> dict[str, Any]:
+    value = raw.get("value")
+    if isinstance(value, str) and not value.strip():
+        value = None
+    page, quote = raw.get("page") or 0, str(raw.get("quote") or "")
+    has_quote = value is not None and page >= 1 and quote.strip()
+    return {
+        "value": value,
+        "evidence": {"page": page, "quote": quote} if has_quote else None,
+        "confidence": None,
+    }
+
+
+def to_prediction(data: dict[str, Any]) -> dict[str, Any]:
+    """Model output (``output_schema`` shape) to the prediction shape."""
+    out: dict[str, Any] = {
+        "fields": {k: _to_field(v) for k, v in (data.get("fields") or {}).items()}
+    }
+    if data.get("line_items") is not None:
+        out["line_items"] = [
+            {k: _to_field(v) for k, v in item.items()} for item in data["line_items"]
+        ]
+    return out
 
 
 def output_schema(dt: DocTypeSpec, style: SchemaStyle = "described") -> dict[str, Any]:
@@ -114,10 +126,13 @@ def instructions(pack: Pack, doc_type: str, style: SchemaStyle = "described") ->
             "from the document that contains the value."
         ),
         (
-            "If the document does not state a field, return null for its value and its evidence. "
-            "Do not compute or guess values that are not printed."
+            "If the document does not state a field, use an empty value, page 0 and an empty "
+            "quote. Do not compute or guess values that are not printed."
         ),
-        "Write dates as YYYY-MM-DD and amounts as plain numbers without currency symbols.",
+        (
+            "Write every value as text: dates as YYYY-MM-DD, amounts as plain numbers without "
+            "currency symbols or thousands separators (1234.50), currencies as ISO codes."
+        ),
     ]
     if any(spec.type == "clause" for spec in dt.fields.values()):
         lines.append(

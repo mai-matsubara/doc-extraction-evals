@@ -133,7 +133,8 @@ def test_output_schema_styles(pack):
         "description"
         not in bare["properties"]["fields"]["properties"]["due_date"]["properties"]["value"]
     )
-    assert {"type": "null"} in fields["tax"]["properties"]["value"]["anyOf"]
+    assert fields["tax"]["required"] == ["value", "page", "quote"]
+    assert "anyOf" not in json.dumps(described)  # structured outputs allow few unions
     text = json.dumps(described)
     for unsupported in ("minimum", "maximum", "pattern", "minLength", "maxLength"):
         assert f'"{unsupported}"' not in text  # structured outputs reject these

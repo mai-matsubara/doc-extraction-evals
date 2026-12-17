@@ -35,6 +35,8 @@ from doc_extraction_evals.ocr import ocr_pages
 from doc_extraction_evals.pack import Pack, load_pack
 from doc_extraction_evals.scoring import FieldRow, score_document
 
+FAIL_FAST = 3  # stop when the first this-many documents all fail
+
 
 def run(
     pack: Pack,
@@ -45,6 +47,7 @@ def run(
     limit: int | None = None,
     text_source: str = "pdf",
     ocr_cache: str | Path | None = None,
+    max_usd: float | None = None,
 ) -> Path:
     """Run ``extractor`` over ``docset`` and score it.
 
@@ -52,6 +55,9 @@ def run(
     the evidence checks alike: ``pdf`` reads the text layer, ``ocr`` reads cached
     Tesseract output (``<docset>/ocr/<doc_id>/`` unless ``ocr_cache`` is given)
     and runs Tesseract for pages that are not cached yet.
+
+    With ``max_usd``, the run stops before the next document once the cost
+    spent so far exceeds it; ``meta.json`` then records ``stopped_early``.
     """
     if text_source not in ("pdf", "ocr"):
         raise ValueError(f"text_source must be pdf or ocr, not {text_source!r}")
@@ -64,7 +70,15 @@ def run(
     doc_lines: list[str] = []
     pred_lines: list[str] = []  # replay format (extractors.ReplayExtractor)
     entries = list(docset)[:limit] if limit else list(docset)
+    spent, stopped_early, done, failures = 0.0, False, 0, 0
     for entry in entries:
+        if max_usd is not None and spent > max_usd:
+            stopped_early = True
+            break
+        if done >= FAIL_FAST and failures == done:
+            stopped_early = True  # every request so far failed: a broken setup, not bad luck
+            break
+        done += 1
         with telemetry.tracer().start_as_current_span(
             "extract_document",
             attributes={
@@ -89,6 +103,8 @@ def run(
                 ex_span.set_attribute("gen_ai.usage.input_tokens", result.input_tokens)
                 ex_span.set_attribute("gen_ai.usage.output_tokens", result.output_tokens)
             wall_ms = (time.perf_counter() - started) * 1000
+            spent += result.cost_usd
+            failures += result.error is not None
             with telemetry.stage("score"):
                 scored = score_document(pack, gold, result.prediction, pages)
             span.set_attribute("dex.correct", sum(r.is_correct for r in scored.rows))
@@ -144,6 +160,9 @@ def run(
                 "pack": pack.tag,
                 "docset": str(docset.root),
                 "text_source": text_source,
+                "documents_run": done,
+                "cost_usd": round(spent, 6),
+                "stopped_early": stopped_early,
                 "documents": len(entries),
                 "created": dt.datetime.now().isoformat(timespec="seconds"),
             },
@@ -238,6 +257,7 @@ def main(argv: list[str] | None = None) -> None:
         args.limit,
         text_source=args.text_source,
         ocr_cache=args.ocr_cache,
+        max_usd=args.max_usd if args.extractor.startswith("claude") else None,
     )
     from doc_extraction_evals.report import render_report
 

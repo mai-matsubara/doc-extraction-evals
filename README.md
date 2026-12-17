@@ -47,12 +47,18 @@ The synthetic documents are generated from a seed with their values, pages and p
 
 ## Results so far
 
-Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts), as born-digital PDFs and as scan-like copies read with Tesseract 5.5.5. No model has been run yet.
+Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts), as born-digital PDFs and as scan-like copies read with Tesseract 5.5.5.
 
 | extractor | input | field accuracy | header fields | documents fully right | auto-accepted | accepted and right | wrong but accepted |
 |---|---|---|---|---|---|---|---|
 | `rules` (same-line label patterns, free) | text layer | 96.4% | 86.9% | 63.3% | 93.2% | 99.0% | 20 |
 | `rules` | scan + OCR | 63.0% | 77.2% | 3.3% | 52.8% | 94.6% | 60 |
+| `claude:haiku:text` (Claude Haiku 5.5, effort low, described schema) | text layer | 99.5% | 99.5% | 88.3% | 95.6% | 99.75% | 5 |
+
+The Haiku run cost $0.057 for 60 documents ($0.00094 each; 92% of it output tokens) with a median of 4.3 s per document. It invented no values (hallucination rate 0% on both extractors).
+
+- Haiku fixes what the baseline cannot read: labels above values on the second layout, names with a prefix, day-first dates. Of its 10 wrong fields, 5 were accepted automatically. Four are one item whose name ends in a word followed by the quantity column ("Design revision round 5 357.49 1,787.45"): in text alone the "5" could belong to the name, and the model joined it (its quantity was right). The fifth is a receipt date printed as `05/01/2026` that it read day-first. Both quotes are on the page and contain the value, so no evidence check can catch them; the next steps are page images for the first and sending ambiguous numeric dates to review for the second.
+- The first two attempts failed before any tokens were generated (no cost): structured outputs limit a schema to 16 nullable or union parameters and cap the compiled grammar size, and an invoice with line items exceeded both. Every field is now three plain parameters (value as text, page, quote), parsed by type when scored (ADR-0011). Runs now stop after three failed documents in a row at the start, and the cost estimate counts the schema's prompt tokens, which matched the measured prompt size exactly.
 
 - The free baseline is strong on line items and totals because the synthetic PDFs have clean text layers. It fails on the second layout, where labels sit above their values: half of the invoice numbers and dates are missing. Any model-based extractor has to beat this on header fields, not on line items.
 - The 20 wrong-but-accepted values are all one kind: on the second layout the baseline reads "Invoice Mossbank Systems LLC" as the vendor name. The quote is on the page and contains the right name, so no evidence check catches the extra word, and no consistency check covers names. Amount errors do not get through the same way: a wrong total breaks the arithmetic and goes to review.
@@ -77,7 +83,8 @@ Measured on the 60-document dev set (40 invoices in two layouts, 20 receipts), a
 
 ## Next
 
-- First model runs, small model first: text vs. page images, bare vs. described schema, text layer vs. scan. Expected cost for the 60-document dev set with the small model is about $0.05 ($0.025 as a batch).
+- More model runs, each with its cost agreed first: text vs. page images, bare vs. described schema, text layer vs. scan + OCR.
+- Send fields whose quote holds an ambiguous numeric date (both readings valid) to review.
 - The same comparisons on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with the small model: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.
@@ -100,7 +107,7 @@ src/doc_extraction_evals/
   extractors.py              oracle, perturbed, replay, rules
   prompting.py               output schema and instructions for model extractors
   runner.py report.py gate.py cli.py telemetry.py
-fixtures/replay/             recorded predictions for replay tests (simulated)
+fixtures/replay/             recorded predictions: simulated, and the first Haiku run
 tests/fixtures/              CORD- and CUAD-shaped samples (made-up content), API-shaped replies
 docs/adr/                    decisions
 ```
