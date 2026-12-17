@@ -4,6 +4,8 @@ Extract fields from invoices and receipts, show where each value was read, and d
 
 ![How it works: a document goes to an extractor that returns each value with its page and quote; deterministic checks test that the quote is on the page, contains the value, that the amounts add up and that two-way dates are settled; each field is accepted or sent to review. On labelled documents, every field is scored, the routing is scored by how many wrong values it accepted, and a regression gate compares changes with a baseline.](docs/img/pipeline.svg)
 
+**[Slides: the design and the measured results in eight pages](https://mai-matsubara.github.io/slides/doc-extraction-evals/)**
+
 **Results at a glance** (Claude Haiku 5.5; full tables under [Results so far](#results-so-far)):
 
 | | rules baseline | Haiku, text | Haiku, text + page images | Haiku, scan page images |
