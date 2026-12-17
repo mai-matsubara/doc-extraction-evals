@@ -301,3 +301,28 @@ def test_recorded_haiku_run_rescores_offline(pack, dev, tmp_path):
     flagged = [f for f in fields if f["date_reading_ok"] is False]
     assert {(f["doc_id"], f["outcome"]) for f in flagged} >= {("inv-s7-0002", "incorrect")}
     assert s["cost_usd"] == pytest.approx(0.0567, abs=1e-4)
+
+
+def _wrong_accepted(fields) -> int:
+    return sum(f["accepted"] and f["outcome"] not in ("correct", "correct_absent") for f in fields)
+
+
+def test_recorded_page_image_runs_rescore_offline(pack, dev, dev_dir, tmp_path):
+    """Haiku 5.5 with page images, and on the scan-like copies (OCR text vs. images)."""
+    from doc_extraction_evals.synth.scan import scan_docset
+
+    rec = ROOT / "fixtures" / "replay"
+    scan = DocSet(scan_docset(dev_dir, tmp_path / "scan", seed=7))
+    cache = ROOT / "fixtures" / "ocr" / "invoices-dev-scan"
+    cases = [
+        ("text-images", dev, {}, 0.9995, 0),
+        ("scan-ocr", scan, {"text_source": "ocr", "ocr_cache": cache}, 0.8996, 30),
+        ("scan-images", scan, {"text_source": "ocr", "ocr_cache": cache}, 1.0, 0),
+    ]
+    for name, docset, kw, accuracy, wrong_accepted in cases:
+        ex = make_extractor(f"replay:{rec / f'haiku-5-5-{name}-dev.jsonl'}")
+        _, fields, docs = read_rows(run(pack, docset, ex, tmp_path, name, **kw))
+        s = summarize(fields, docs)
+        assert s["accuracy"] == pytest.approx(accuracy, abs=1e-3), name
+        assert s["hallucination_rate"] == 0.0, name
+        assert _wrong_accepted(fields) == wrong_accepted, name
