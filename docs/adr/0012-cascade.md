@@ -40,6 +40,6 @@ Re-scored from recorded Claude Haiku 5.5 runs, standard prices (README, Cascade)
 | scan, all page images | $0.00087/doc, 100%, 0 | $0.00126/doc, 99.78%, 1 |
 | scan, rules > images | $0.00082/doc, 98.6%, 4 | $0.00115/doc, 94.6%, 5 |
 
-- On dev, born-digital, the first consequence above cost nothing (rules > text + images accepted no wrong value); on the held-out set it decides the result. The rules settle 7 of 30 documents and those carry every difference from all-images; the checks raised no doubt about them.
+- On dev, born-digital, the first consequence above cost nothing (rules > text + images accepted no wrong value); on the held-out set it decides the result. The rules settle 7 of 30 documents and those carry every difference from all-images; the checks raised no doubt about them. Six of the 7 wrong values accepted are invented line-item fields on receipts the rules settled, and on 2 of those 7 documents every check was skipped.
 - The checks are the gate, and they judge a value against its quote and the sums, not a reading of a layout the rules were never written for. A cascade with this rule is not recommended for documents unlike the ones the rules were written against; sending every document to the model with page images is.
 - A stricter gate (for example, escalating every document whose layout matches no rule template) is a new decision that needs a new held-out set.
