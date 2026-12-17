@@ -321,9 +321,17 @@ def make_extractor(spec: str, pack: Pack | None = None) -> Extractor:
     """Build an extractor from a CLI string.
 
     ``oracle``, ``rules``, ``perturbed[:seed[:rate]]``, ``replay:<path>``, or
-    ``claude:<model>[:<input_mode>[:<schema_style>[:<effort>]]]`` (calls the API).
+    ``claude:<model>[:<input_mode>[:<schema_style>[:<effort>]]]`` (calls the API), or
+    ``cascade:<stage>><stage>...`` with any of these as stages (ADR-0012).
     """
     kind, _, rest = spec.partition(":")
+    if kind == "cascade":
+        from doc_extraction_evals.cascade import CascadeExtractor
+
+        if pack is None:
+            raise SystemExit("the cascade extractor needs a pack")
+        specs = [x.strip() for x in rest.split(">") if x.strip()]
+        return CascadeExtractor(pack, [make_extractor(x, pack) for x in specs], specs)
     if kind == "oracle":
         return OracleExtractor()
     if kind == "rules":

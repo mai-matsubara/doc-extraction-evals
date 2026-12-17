@@ -168,6 +168,7 @@ src/doc_extraction_evals/
   checks.py routing.py       consistency checks, review routing
   scoring.py                 per-field outcomes, line alignment, error categories
   extractors.py              oracle, perturbed, replay, rules
+  cascade.py                 cheapest stage first, escalate documents the checks doubt
   prompting.py               output schema and instructions for model extractors
   runner.py report.py gate.py cli.py telemetry.py
 fixtures/replay/             recorded predictions: simulated, and the Haiku runs

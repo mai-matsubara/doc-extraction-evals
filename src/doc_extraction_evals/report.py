@@ -196,17 +196,86 @@ def render_report(pack: Pack, meta: dict[str, Any], fields: list[dict], docs: li
     lat = sorted(d["latency_ms"] for d in docs if d.get("latency_ms") is not None)
     tokens_in = sum(d.get("input_tokens") or 0 for d in docs)
     tokens_out = sum(d.get("output_tokens") or 0 for d in docs)
+    lines += _cascade_section(docs)
     lines += [
         "## Cost and time",
         "",
         f"- input tokens: {tokens_in}, output tokens: {tokens_out}, cost: ${s['cost_usd']:.4f}",
-        f"- cost per document: ${s['cost_usd'] / max(1, len(docs)):.5f}",
+        f"- cost per document: ${s['cost_usd'] / max(1, len(docs)):.5f}"
+        + (
+            f" (${s['cost_usd'] / 2 / max(1, len(docs)):.5f} at Batch API prices, half)"
+            if s["cost_usd"]
+            else ""
+        ),
         f"- latency per document: median {lat[len(lat) // 2]:.1f} ms, max {lat[-1]:.1f} ms"
         if lat
         else "- latency: n/a",
         "",
     ]
     return "\n".join(lines)
+
+
+def cascade_stages(docs: list[dict]) -> list[dict[str, Any]] | None:
+    """Per stage: documents that reached it, were settled there, and what it cost."""
+    trails = [d["meta"]["cascade"] for d in docs if (d.get("meta") or {}).get("cascade")]
+    if not trails:
+        return None
+    out: list[dict[str, Any]] = []
+    for i in range(max(len(t) for t in trails)):
+        here = [t[i] for t in trails if len(t) > i]
+        out.append(
+            {
+                "stage": i + 1,
+                "extractor": here[0]["extractor"],
+                "reached": len(here),
+                "settled": sum(1 for x in here if not x["reasons"]),
+                "cost_usd": round(sum(x["cost_usd"] or 0 for x in here), 6),
+            }
+        )
+    return out
+
+
+def _cascade_section(docs: list[dict]) -> list[str]:
+    stages = cascade_stages(docs)
+    if not stages:
+        return []
+    unsettled = sum(1 for d in docs if not d["meta"].get("settled", True))
+    reasons: dict[str, int] = {}
+    for d in docs:
+        for step in d["meta"]["cascade"]:
+            for r in step["reasons"]:
+                kind = r.split(":")[0]
+                reasons[kind] = reasons.get(kind, 0) + 1
+    lines = [
+        "## Cascade",
+        "",
+        (
+            "A document goes to the next stage only when the gold-free checks doubt the "
+            "current stage's output (ADR-0012)."
+        ),
+        "",
+    ]
+    lines += _table(
+        ["stage", "extractor", "documents reaching it", "settled there", "cost"],
+        [
+            [x["stage"], f"`{x['extractor']}`", x["reached"], x["settled"], f"${x['cost_usd']:.4f}"]
+            for x in stages
+        ],
+    )
+    lines += [
+        "",
+        (
+            "- documents still doubted after the last stage "
+            f"(their doubtful fields go to review): {unsettled}"
+        ),
+        "- reasons for escalating, counted per field and stage: "
+        + (
+            ", ".join(f"{k} {v}" for k, v in sorted(reasons.items(), key=lambda kv: -kv[1]))
+            or "none"
+        ),
+        "",
+    ]
+    return lines
 
 
 def main(argv: list[str] | None = None) -> None:

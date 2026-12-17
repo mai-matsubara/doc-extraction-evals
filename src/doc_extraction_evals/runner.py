@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -189,15 +190,24 @@ def to_field_rows(dicts: list[dict]) -> list[FieldRow]:
 
 def confirm_api_run(extractor: Any, docset: DocSet, args: Any) -> bool:
     """Print the estimated cost; refuse above ``--max-usd``; run only with ``--yes``."""
-    from doc_extraction_evals.claude import estimate, guard
+    from doc_extraction_evals.claude import Estimate, estimate, guard
 
     entries = list(docset)[: args.limit] if args.limit else list(docset)
     docs = [
         DocInput(e, docset.path(e), _pages(docset, e, args.text_source, args.ocr_cache))
         for e in entries
     ]
-    est = estimate(extractor, docs, count_tokens=extractor.input_mode != "text")
-    print(f"{extractor.name}: {est.line()}")
+    # A cascade calls its model stages only for escalated documents; the bound
+    # assumes every document reaches every model stage.
+    stages = [s for s in getattr(extractor, "stages", [extractor]) if hasattr(s, "input_mode")]
+    total = 0.0
+    for stage in stages:
+        est = estimate(stage, docs, count_tokens=stage.input_mode != "text")
+        print(f"{stage.name}: {est.line()}")
+        total += est.cost_usd
+    if len(stages) > 1 or stages[0] is not extractor:
+        print(f"{extractor.name}: at most ${total:.4f} if every document reaches every stage")
+    est = Estimate(len(docs), 0, 0, total, False)
     guard(est, args.max_usd)
     if not args.yes:
         print("estimate only; add --yes to run")
@@ -246,7 +256,10 @@ def main(argv: list[str] | None = None) -> None:
     pack = load_pack(args.pack)
     docset = DocSet(args.docset)
     extractor = make_extractor(args.extractor, pack)
-    if args.extractor.startswith("claude") and not confirm_api_run(extractor, docset, args):
+    uses_api = any(
+        part.strip().startswith("claude") for part in re.split(r"[>]|cascade:", args.extractor)
+    )
+    if uses_api and not confirm_api_run(extractor, docset, args):
         return
     out = run(
         pack,
