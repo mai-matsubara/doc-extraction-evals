@@ -329,3 +329,12 @@ def test_recorded_page_image_runs_rescore_offline(pack, dev, dev_dir, tmp_path):
         assert s["hallucination_rate"] == 0.0, name
         assert _wrong_accepted(fields) == wrong_accepted, name
         assert s["auto_accept_rate"] == pytest.approx(auto_accept, abs=1e-3), name
+
+
+def test_output_cap_fits_long_invoices_without_streaming(pack):
+    """About 250 output tokens per line item; the SDK requires streaming above ~21K."""
+    from doc_extraction_evals.claude import MAX_TOKENS, ClaudeExtractor
+
+    ex = ClaudeExtractor(pack, "haiku", client=object())
+    assert ex.max_tokens == MAX_TOKENS
+    assert 60 * 250 <= MAX_TOKENS <= 128_000 * 600 // 3600

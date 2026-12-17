@@ -139,6 +139,13 @@ def pdf_block(doc: DocInput) -> dict[str, Any]:
     }
 
 
+# Output grows by about 250 tokens per line item (each field carries its quote),
+# so 8,000 fit about 30 items and a long two-page invoice ran out. 16,000 fit
+# about 60 and stay under the SDK's limit for requests without streaming
+# (about 21,000). Only generated tokens are billed, so the cap costs nothing.
+MAX_TOKENS = 16_000
+
+
 class ClaudeExtractor:
     """Extract a document's fields with one Claude request."""
 
@@ -150,7 +157,7 @@ class ClaudeExtractor:
         input_mode: InputMode = "text",
         schema_style: SchemaStyle = "described",
         effort: str = "low",
-        max_tokens: int = 8_000,
+        max_tokens: int = MAX_TOKENS,
         client: Any = None,
     ) -> None:
         model = MODEL_ALIASES.get(model, model)
