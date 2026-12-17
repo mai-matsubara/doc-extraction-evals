@@ -2,6 +2,22 @@
 
 Extract fields from invoices and receipts, show where each value was read, and decide which fields can be accepted automatically and which need a person, with an evaluation and a regression gate that measure those decisions.
 
+![How it works: a document goes to an extractor that returns each value with its page and quote; deterministic checks test that the quote is on the page, contains the value, that the amounts add up and that two-way dates are settled; each field is accepted or sent to review. On labelled documents, every field is scored, the routing is scored by how many wrong values it accepted, and a regression gate compares changes with a baseline.](docs/img/pipeline.svg)
+
+**Results at a glance** (Claude Haiku 5.5; full tables under [Results so far](#results-so-far)):
+
+| | rules baseline | Haiku, text | Haiku, text + page images | Haiku, scan page images |
+|---|---|---|---|---|
+| dev set, 60 documents: field accuracy | 96.4% | 99.5% | 99.95% | 100% |
+| dev set: wrong values accepted without review | 20 | 4 | 0 | 0 |
+| held-out set, 30 documents by another author: field accuracy | 40.5% | 99.78% | 99.93% | 99.78% |
+| held-out set: wrong values accepted without review | 19 | 1 | 1 | 1 |
+| invented values (hallucination rate), all sets | 0% on dev, 18.9% on held-out | 0% | 0% | 0% |
+
+- A model reading the page image beside the text gets nearly every field right, and the checks let at most one wrong value through per 30–60 documents. The hand-written rules fit the dev layouts and fall apart on new ones.
+- On scans, giving the model the page image works far better than giving it Tesseract's text (dev: 100% vs. 90.0% accuracy, 0 vs. 30 wrong values accepted).
+- Each model run on 60 documents cost $0.05–0.06. Every number here can be re-scored offline from the recorded predictions in `fixtures/replay/`.
+
 ## The problem
 
 Teams that turn invoices, receipts and contracts into structured data with an LLM get a demo working quickly. The hard part comes after: the model occasionally fills in a due date that is not printed, takes the subtotal for the total, or cannot say where a number came from. Somebody has to decide which extracted values can go straight into the books and which need a human look, and whether the next prompt or model change makes that better or worse.
@@ -15,6 +31,10 @@ Teams that turn invoices, receipts and contracts into structured data with an LL
 - **Task packs**: the document types, fields, consistency checks and review policy live in one YAML file. Three packs so far: synthetic invoices and receipts, photographed receipts (CORD) and contract clauses (CUAD). A new document family is a new pack, not new scoring code.
 - **Scans and OCR**: any synthetic set can be turned into a scan-like copy with identical labels; page text then comes from Tesseract, cached so runs repeat exactly.
 
+### Quickstart (no API key needed)
+
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/); under a minute on a laptop.
+
 ```bash
 uv sync
 uv run dex-generate                       # 60 synthetic invoices and receipts -> data/invoices-dev
@@ -24,13 +44,25 @@ uv run dex-eval --extractor perturbed:1 --run-id perturbed
 uv run dex-gate reports/runs/rules reports/runs/perturbed   # exits 1: hallucinations rose
 uv run pytest                             # offline, no API key
 
-# a model run: prints the expected cost and stops; add --yes to run (refused above --max-usd)
-uv run dex-eval --extractor claude:haiku:text --run-id haiku-text
-uv run dex-claude estimate --extractor claude:sonnet:images --count   # counts input tokens (free)
+# re-score a recorded Haiku run (text + page images) without calling the API
+uv run dex-eval --extractor replay:fixtures/replay/haiku-5-5-text-images-dev.jsonl --run-id haiku-replay
 
-# scans, OCR and public data
+# a model run without --yes only prints the expected cost (from character counts) and stops
+uv run dex-eval --extractor claude:haiku:text --run-id haiku-text
+
+# scans and OCR (needs the tesseract binary, e.g. `brew install tesseract`)
 uv run dex-generate --scan                # also writes data/invoices-dev-scan (image-only PDFs)
-uv run dex-eval --docset data/invoices-dev-scan --text-source ocr --extractor rules   # needs tesseract
+uv run dex-eval --docset data/invoices-dev-scan --text-source ocr --extractor rules --run-id rules-scan
+```
+
+### With an API key or downloaded data
+
+```bash
+# set ANTHROPIC_API_KEY (for example in .env, which git ignores), then:
+uv run --env-file .env dex-claude estimate --extractor claude:haiku:images --count   # exact input tokens (free)
+uv run --env-file .env dex-eval --extractor claude:haiku:text --run-id haiku-text --max-usd 0.10 --yes
+
+# public datasets, downloaded from their publishers (see Data and license)
 uv run dex-import cord --src <downloaded CORD folder> --out data/cord --limit 50
 uv run dex-import cuad --src <downloaded CUAD_v1.json> --out data/cuad --limit 20 --max-pages 15
 ```
@@ -112,9 +144,9 @@ Everything above was built and tuned on the dev set, so it can flatter the metho
 ## Next
 
 - If invoices longer than about 60 line items matter, stream the response or give each line item one quote instead of one per field. (The held-out re-run with the 16,000-token limit is done: no document cut off.)
-- More model runs, each with its cost agreed first (estimates are upper bounds; the four runs so far cost 62–79% of them): CORD receipts and CUAD contracts; a larger model where Haiku still errs.
+- A larger model where Haiku still errs, each run with its cost estimated first (estimates are upper bounds; the four dev runs cost 62–79% of them).
 - For quotes whose digits OCR misread, a second text source (another OCR engine, or the model's own page transcription checked by a different route) instead of review.
-- The same comparisons on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with the small model: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
+- Model runs on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with Haiku: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.
 
@@ -137,12 +169,21 @@ src/doc_extraction_evals/
   prompting.py               output schema and instructions for model extractors
   runner.py report.py gate.py cli.py telemetry.py
 fixtures/replay/             recorded predictions: simulated, and the Haiku runs
+fixtures/ocr/                Tesseract output for the scan-like dev set
 tests/fixtures/              CORD- and CUAD-shaped samples (made-up content), API-shaped replies
 docs/adr/                    decisions
+docs/img/                    diagrams
 ```
 
 Tracing: `DEX_TRACE_EXPORTER=console` prints spans; `otlp` (with `uv sync --extra otlp`) sends them to Jaeger or Langfuse via the standard `OTEL_EXPORTER_OTLP_*` variables.
 
 ## Data and license
 
-Code: MIT. The public datasets (CORD v2, CUAD v1; both CC BY 4.0) are not included; see [NOTICE](NOTICE) for sources and citations. Download them from the publishers and convert them with `dex-import`.
+Code: MIT ([LICENSE](LICENSE)).
+
+The public datasets are not included in this repository, not even in part; download them from their publishers and convert them with `dex-import`:
+
+- **CORD v2** (receipts): Park et al., "CORD: A Consolidated Receipt Dataset for Post-OCR Parsing", Document Intelligence Workshop at NeurIPS 2019. [github.com/clovaai/cord](https://github.com/clovaai/cord), data on [Hugging Face](https://huggingface.co/datasets/naver-clova-ix/cord-v2). CC BY 4.0.
+- **CUAD v1** (contracts): Hendrycks, Burns, Chen and Ball, "CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review", NeurIPS 2021 Datasets and Benchmarks Track. [github.com/The-Atticus-Project/cuad](https://github.com/The-Atticus-Project/cuad). CC BY 4.0.
+
+The test fixtures shaped like these datasets (`tests/fixtures/cord`, `tests/fixtures/cuad`) are made up. Everything else in `fixtures/` comes from this project's own synthetic documents: Tesseract output for the scan-like copies and recorded model predictions. Full citations are in [NOTICE](NOTICE).
