@@ -32,7 +32,7 @@ from pathlib import Path
 
 import yaml
 
-from doc_extraction_evals.public.cuad import CATEGORIES, Line, _doc_id, layout, sanitize
+from doc_extraction_evals.public.cuad import Line, _doc_id, layout, sanitize
 from doc_extraction_evals.retrieval.bm25 import BM25
 from doc_extraction_evals.retrieval.chunks import Chunk, chunk_lines
 
@@ -77,25 +77,6 @@ def contract_from_cuad(item: dict) -> Contract:
     return Contract(_doc_id(item["title"]), item["title"], text, layout(text), gold)
 
 
-def _same_as_imported(contract: Contract, entry: dict, gold: dict) -> bool:
-    """Whether ``contract`` is the one ``dex-import`` wrote under this id.
-
-    Document ids are cut to 60 characters, so a few CUAD titles share one; the
-    page count and the gold values of the pack's fields tell them apart.
-    """
-    if contract.pages != entry["pages"]:
-        return False
-    for name, category in CATEGORIES.items():
-        values = []
-        for s, e in contract.gold.get(category, []):
-            v = " ".join(contract.text[s:e].split())
-            if v and v not in values:
-                values.append(v)
-        if sorted(values) != sorted(gold["fields"][name]["value"] or []):
-            return False
-    return True
-
-
 def load_contracts(
     src: str | Path,
     docset: str | Path | None = None,
@@ -107,27 +88,18 @@ def load_contracts(
     With ``docset``, only the contracts that ``dex-import`` put in that folder,
     so retrieval and extraction see the same set.
     """
-    wanted: dict[str, tuple[dict, dict]] | None = None
+    wanted: set[str] | None = None
     if docset is not None:
-        root = Path(docset)
-        wanted = {}
-        for line in (root / "manifest.jsonl").read_text().splitlines():
-            if line:
-                entry = json.loads(line)
-                gold = json.loads((root / "gold" / f"{entry['doc_id']}.json").read_text())
-                wanted[entry["doc_id"]] = (entry, gold)
+        manifest = (Path(docset) / "manifest.jsonl").read_text().splitlines()
+        wanted = {json.loads(line)["doc_id"] for line in manifest if line}
     out, found = [], set()
     for item in json.loads(Path(src).read_text())["data"]:
         if wanted is not None:
             doc_id = _doc_id(item["title"])
-            if doc_id not in wanted or doc_id in found:
-                continue
-            contract = contract_from_cuad(item)
-            if not _same_as_imported(contract, *wanted[doc_id]):
+            if doc_id not in wanted:
                 continue
             found.add(doc_id)
-        else:
-            contract = contract_from_cuad(item)
+        contract = contract_from_cuad(item)
         if max_pages and contract.pages > max_pages:
             continue
         out.append(contract)

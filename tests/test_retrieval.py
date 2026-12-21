@@ -8,7 +8,7 @@ import json
 import pytest
 from conftest import ROOT
 
-from doc_extraction_evals.public.cuad import import_cuad, layout, sanitize
+from doc_extraction_evals.public.cuad import _doc_id, import_cuad, layout, sanitize
 from doc_extraction_evals.retrieval.bm25 import BM25, stem, tokenize
 from doc_extraction_evals.retrieval.chunks import Chunk, chunk_lines
 from doc_extraction_evals.retrieval.cli import DEFAULT_QUERIES
@@ -22,6 +22,8 @@ from doc_extraction_evals.retrieval.evaluate import (
     summarize,
 )
 
+FERNWAY = _doc_id("FERNWAY_SUPPLY_AGREEMENT")
+QUILLBROOK = _doc_id("QUILLBROOK_SERVICES_AGREEMENT")
 SRC = ROOT / "tests" / "fixtures" / "cuad" / "sample.json"
 
 
@@ -131,7 +133,7 @@ def test_evaluate_on_fixture(contracts):
     rows = evaluate(contracts, queries, version, max_chars=800)
     assert len(rows) == len(contracts) * len(queries)
     by = {(r["doc_id"], r["category"]): r for r in rows}
-    gov = by[("cuad-fernway-supply-agreement", "Governing Law")]
+    gov = by[(FERNWAY, "Governing Law")]
     assert gov["status"] == "present"
     assert gov["first_relevant_rank"] == 1 and gov["recall@1"] == 1.0
     top = gov["top"][0]
@@ -139,9 +141,9 @@ def test_evaluate_on_fixture(contracts):
     assert "governed by" in text[top["start"] : top["end"]]
     assert top["page"] > 1  # the clause is at the end of a multi-page contract
     # absent: no metrics, but a top-1 score; unlabelled: a category the file does not mark
-    absent = by[("cuad-quillbrook-services-agreement", "Cap On Liability")]
+    absent = by[(QUILLBROOK, "Cap On Liability")]
     assert absent["status"] == "absent" and "rr" not in absent and absent["top1_score"] >= 0
-    assert by[("cuad-fernway-supply-agreement", "Audit Rights")]["status"] == "unlabelled"
+    assert by[(FERNWAY, "Audit Rights")]["status"] == "unlabelled"
     summary = summarize(rows)
     assert summary["contracts"] == 2
     gl = summary["categories"]["Governing Law"]
@@ -173,4 +175,4 @@ def test_docset_limits_to_imported_contracts(tmp_path):
     docset = tmp_path / "cuad"
     import_cuad(SRC, docset, "cuad@v1", max_pages=1)  # only the short contract
     picked = load_contracts(SRC, docset)
-    assert [c.doc_id for c in picked] == ["cuad-quillbrook-services-agreement"]
+    assert [c.doc_id for c in picked] == [QUILLBROOK]

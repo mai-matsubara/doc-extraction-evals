@@ -22,7 +22,7 @@ from doc_extraction_evals.ocr import ocr_pages
 from doc_extraction_evals.pack import load_pack
 from doc_extraction_evals.public.cli import main as import_main
 from doc_extraction_evals.public.cord import import_cord
-from doc_extraction_evals.public.cuad import import_cuad, layout, sanitize
+from doc_extraction_evals.public.cuad import _doc_id, import_cuad, layout, sanitize
 from doc_extraction_evals.report import summarize
 from doc_extraction_evals.runner import read_rows, run
 
@@ -101,8 +101,8 @@ def test_cuad_layout_keeps_offsets():
 def test_cuad_gold_and_pages(cuad):
     by_id = {e.doc_id: e for e in cuad}
     long, short = (
-        by_id["cuad-fernway-supply-agreement"],
-        by_id["cuad-quillbrook-services-agreement"],
+        by_id[_doc_id("FERNWAY_SUPPLY_AGREEMENT")],
+        by_id[_doc_id("QUILLBROOK_SERVICES_AGREEMENT")],
     )
     assert long.pages >= 2 and short.pages == 1
     gold = cuad.gold(long)
@@ -127,7 +127,33 @@ def test_cuad_oracle_full_marks_and_evidence_located(cuad, tmp_path):
 
 def test_cuad_max_pages_skips_long_contracts(tmp_path):
     import_cuad(FIX / "cuad" / "sample.json", tmp_path, "cuad@v1", max_pages=1)
-    assert [e.doc_id for e in DocSet(tmp_path)] == ["cuad-quillbrook-services-agreement"]
+    assert [e.doc_id for e in DocSet(tmp_path)] == [_doc_id("QUILLBROOK_SERVICES_AGREEMENT")]
+
+
+def test_cuad_ids_unique_when_titles_share_a_long_prefix(tmp_path):
+    # Made-up titles alike in their first 60 slug characters, as some CUAD filings are.
+    data = json.loads((FIX / "cuad" / "sample.json").read_text())
+    base = data["data"][1]
+    stem = "NORTHWIND_HOLDINGS_INC_04_28_2020_EX_99_SERVICES_AGREEMENT_FOR_THE_"
+    titles = [stem + "EAST_REGION", stem + "WEST_REGION"]
+    data["data"] = [{**base, "title": t} for t in titles]
+    src = tmp_path / "same_prefix.json"
+    src.write_text(json.dumps(data))
+    ids = [_doc_id(t) for t in titles]
+    assert ids[0] != ids[1] and ids[0].startswith("cuad-northwind-holdings-inc-04-28-2020")
+    ds = DocSet(import_cuad(src, tmp_path / "out", "cuad@v1"))
+    assert sorted(e.doc_id for e in ds) == sorted(ids)
+    assert len((ds.root / "manifest.jsonl").read_text().splitlines()) == 2
+
+
+def test_write_docset_stops_on_duplicate_ids(tmp_path):
+    data = json.loads((FIX / "cuad" / "sample.json").read_text())
+    data["data"] = [data["data"][1], data["data"][1]]  # the same title twice
+    src = tmp_path / "twice.json"
+    src.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="duplicate doc_id"):
+        import_cuad(src, tmp_path / "out", "cuad@v1")
+    assert not (tmp_path / "out").exists()
 
 
 def test_clause_comparison():
