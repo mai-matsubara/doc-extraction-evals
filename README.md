@@ -31,6 +31,7 @@ Teams that turn invoices, receipts and contracts into structured data with an LL
 - **`dex-eval`**: runs an extractor over a labelled document set and scores every field.
 - **`dex-gate`**: compares a candidate run with a baseline and fails when the change makes things worse, with a separate limit on invented values.
 - **`dex-claude`** and `--extractor claude:...`: a Claude-based extractor (text, page images or PDF in; schema-checked JSON out), with the expected cost printed before every run, a spending limit, and half-price batch runs.
+- **`dex-retrieve`**: finds each CUAD clause type in a contract with BM25 over page-bound chunks and scores the ranking against the passages lawyers marked (recall@k, MRR, coverage). No model, no API key; the first stage of explaining contract clauses, measured on its own.
 - **Task packs**: the document types, fields, consistency checks and review policy live in one YAML file. Three packs so far: synthetic invoices and receipts, photographed receipts (CORD) and contract clauses (CUAD). A new document family is a new pack, not new scoring code.
 - **Scans and OCR**: any synthetic set can be turned into a scan-like copy with identical labels; page text then comes from Tesseract, cached so runs repeat exactly.
 
@@ -68,6 +69,7 @@ uv run --env-file .env dex-eval --extractor claude:haiku:text --run-id haiku-tex
 # public datasets, downloaded from their publishers (see Data and license)
 uv run dex-import cord --src <downloaded CORD folder> --out data/cord --limit 50
 uv run dex-import cuad --src <downloaded CUAD_v1.json> --out data/cuad --limit 20 --max-pages 15
+uv run dex-retrieve --src <downloaded CUAD_v1.json> --run-id retrieval-cuad-all   # free, about 20 s
 ```
 
 ## How it is checked
@@ -155,6 +157,24 @@ Review load on held-out (rules > text + images): 98 of 1,363 fields go to a pers
 - **On scans a cascade does not pay** on either set: rules > images saves 6–9% and accepts 4–5 wrong values against 0–1 for all images; going through OCR text first costs more than all-images and accepts more errors.
 - The practical reading: a cheap first stage is only as safe as the checks behind it, and these checks were not written to judge a layout the rules have never seen. On documents like the held-out set, send everything to the model with page images.
 
+### Clause retrieval on CUAD contracts
+
+Before a model explains what a clause means for the reader, it has to be given the clause. `dex-retrieve` measures that step alone, so that later a wrong explanation can be told apart from a clause that was never found ([ADR-0013](docs/adr/0013-clause-retrieval.md)). Each contract's printed text (the same pages `dex-import` lays out) is cut into chunks that never cross a page, keep paragraphs whole when they fit and stay under 800 characters; each chunk has a page and a character range. One BM25 query per CUAD category (its name and a short description, versioned in `packs/cuad/retrieval_queries.yaml`) ranks the chunks of each contract. A chunk counts when it overlaps a marked passage. Contracts without the clause are left out of the means and counted apart; for them the top-1 score is only checked for how well it separates "absent" from "present" (AUROC), with no threshold chosen.
+
+Measured on all 510 contracts of CUAD v1 (44,529 chunks; 6,702 contract × category pairs with the clause, 14,208 without), queries v1, no model, output identical between runs:
+
+| | @1 | @3 | @5 | @10 |
+|---|---|---|---|---|
+| hit@k: a chunk with the clause in the top k | 47.2% | 65.2% | 73.0% | 82.2% |
+| same, random order of the same chunks (exact expectation) | 3.4% | 9.7% | 15.2% | 26.9% |
+| recall@k: share of marked passages reached | 37.7% | 57.4% | 66.4% | 76.9% |
+| coverage@k: share of marked characters inside the top k | 34.8% | 54.6% | 63.9% | 74.7% |
+
+- MRR 0.590. Means over all pairs; per category (`summary.md` and `summary.json` in the run folder) the spread is wide: a chunk with the clause is ranked first for Anti-Assignment in 93.6% of the contracts that have one, Governing Law 92.2%, Insurance 91.0%. Hardest at hit@5: Volume Restriction 18.3%, Document Name 23.1%, Parties 33.8%; a title or a list of parties shares few words with any description, and BM25 has no notion of "near the top of the first page".
+- In 17.8% of the pairs with the clause, none of it is in the top 10. An explanation step fed the top 5 would start without the clause in 27.0% of them; those are retrieval failures and will be counted as such, not as explanation errors.
+- The top-1 score alone separates "has the clause" from "does not" only partly: AUROC 0.82 averaged over categories, 0.74 when all pairs are pooled (raw BM25 scores grow with contract length, so a pooled threshold would not carry over).
+- On the 20 imported contracts (`--docset data/cuad`, up to 5 pages, median 16.5 chunks): hit@5 84.4% against 37.9% for a random order, MRR 0.618. With so few chunks the top 10 is most of a contract, so the 510-contract run is the one to read.
+
 ## Decisions
 
 | | |
@@ -171,6 +191,7 @@ Review load on held-out (rules > text + images): 98 of 1,363 fields go to a pers
 | Public data through importers, never committed | [ADR-0010](docs/adr/0010-public-data-importers.md) |
 | Claude extractor: structured output, cost estimate, spending guard, batches | [ADR-0011](docs/adr/0011-claude-extractor.md) |
 | Cascade that escalates whole documents on gold-free doubts | [ADR-0012](docs/adr/0012-cascade.md) |
+| Clause retrieval measured on its own: page-bound chunks, BM25, overlap with marked passages | [ADR-0013](docs/adr/0013-clause-retrieval.md) |
 
 ## Next
 
@@ -199,6 +220,7 @@ src/doc_extraction_evals/
   scoring.py                 per-field outcomes, line alignment, error categories
   extractors.py              oracle, perturbed, replay, rules
   cascade.py                 cheapest stage first, escalate documents the checks doubt
+  retrieval/                 chunking, BM25 and retrieval scoring for CUAD clauses (dex-retrieve)
   prompting.py               output schema and instructions for model extractors
   runner.py report.py gate.py cli.py telemetry.py
 fixtures/replay/             recorded predictions: simulated, and the Haiku runs

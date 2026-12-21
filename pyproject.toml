@@ -25,6 +25,7 @@ dex-report = "doc_extraction_evals.report:main"
 dex-gate = "doc_extraction_evals.gate:main"
 dex-import = "doc_extraction_evals.public.cli:main"
 dex-claude = "doc_extraction_evals.claude_cli:main"
+dex-retrieve = "doc_extraction_evals.retrieval.cli:main"
 
 [project.optional-dependencies]
 otlp = [

@@ -16,3 +16,4 @@ One file per decision that shaped the project. Format: `0000-template.md`.
 | [0010](0010-public-data-importers.md) | Public data through importers, never committed | Accepted |
 | [0011](0011-claude-extractor.md) | A Claude extractor with structured output, cost estimates and a spending guard | Accepted |
 | [0012](0012-cascade.md) | A cascade that escalates whole documents on gold-free doubts | Accepted |
+| [0013](0013-clause-retrieval.md) | Clause retrieval measured on its own: page-bound chunks, BM25, overlap with marked passages | Accepted |

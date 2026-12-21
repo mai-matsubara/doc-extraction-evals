@@ -1,0 +1,109 @@
+# Search queries for clause retrieval on CUAD contracts (dex-retrieve, ADR-0013).
+#
+# One query per CUAD category. The key is CUAD's category name exactly as it
+# appears after "__" in a question id. The query is the category name plus a
+# short description written for this project (not copied from the dataset).
+# A change to any text here is a new version: results from different versions
+# are not comparable. Written before any retrieval result was seen.
+version: 1
+queries:
+  Document Name: the title or name of the agreement
+  Parties: the parties that enter into and sign the agreement, by name
+  Agreement Date: the date on which the agreement is made or dated
+  Effective Date: the date the agreement becomes effective or takes effect
+  Expiration Date: the date the initial term of the agreement ends or expires
+  Renewal Term: >-
+    automatic renewal or extension of the term after the initial term, and the length of
+    each renewal period
+  Notice Period To Terminate Renewal: >-
+    written notice of non-renewal that must be given a number of days before the end of the
+    term to prevent renewal
+  Governing Law: the laws of the state or country that govern and construe the agreement
+  Most Favored Nation: >-
+    most favored terms; if better prices or terms are offered to a third party, the same
+    terms must be offered under this agreement
+  Non-Compete: >-
+    a party may not compete, engage in a competing business, or operate in a territory,
+    field or market
+  Exclusivity: >-
+    exclusive rights or exclusive dealing; a party shall not sell, license or work with any
+    other party, or must buy all of its requirements from the other party
+  No-Solicit Of Customers: >-
+    a party shall not solicit, contact or do business with the customers, clients or
+    partners of the other party
+  Competitive Restriction Exception: >-
+    exceptions to non-compete, exclusivity or non-solicitation; notwithstanding the
+    restriction, a party may still compete or sell
+  No-Solicit Of Employees: >-
+    a party shall not solicit, recruit, hire or employ the employees or contractors of the
+    other party
+  Non-Disparagement: >-
+    a party shall not make disparaging or negative statements about the other party
+  Termination For Convenience: >-
+    either party may terminate the agreement at any time without cause, for convenience,
+    upon written notice
+  Rofr/Rofo/Rofn: >-
+    right of first refusal, right of first offer or right of first negotiation to purchase,
+    license or distribute
+  Change Of Control: >-
+    change of control, merger, acquisition or sale of substantially all assets; consent,
+    notice or termination right
+  Anti-Assignment: >-
+    a party may not assign or transfer the agreement without the prior written consent of
+    the other party
+  Revenue/Profit Sharing: >-
+    a party pays the other a share or percentage of revenue, sales, net profits or royalties
+  Price Restrictions: >-
+    prices may not be increased or decreased, or price changes are limited
+  Minimum Commitment: >-
+    minimum purchase, minimum order quantity or minimum amount a party must buy or pay in
+    each period
+  Volume Restriction: >-
+    use or volume above a limit or threshold requires additional fees or consent
+  Ip Ownership Assignment: >-
+    intellectual property, inventions and work product created become owned by and are
+    assigned to the other party
+  Joint Ip Ownership: >-
+    intellectual property owned jointly by both parties; joint ownership of inventions
+  License Grant: >-
+    a party grants the other a license to use intellectual property, software, trademarks
+    or technology
+  Non-Transferable License: >-
+    the license is non-transferable, non-assignable or may not be sublicensed
+  Affiliate License-Licensor: >-
+    license granted by the licensor and its affiliates, or covering intellectual property
+    owned by the licensor's affiliates
+  Affiliate License-Licensee: >-
+    license granted to the licensee and its affiliates or subsidiaries
+  Unlimited/All-You-Can-Eat-License: >-
+    unlimited, enterprise-wide or all-you-can-eat license with no limit on the number of
+    users or copies
+  Irrevocable Or Perpetual License: an irrevocable or perpetual license grant
+  Source Code Escrow: >-
+    source code deposited in escrow with an escrow agent and released on bankruptcy or
+    other events
+  Post-Termination Services: >-
+    obligations that continue after termination or expiration, such as transition
+    services, wind-down, final payments or return of materials
+  Audit Rights: >-
+    right to audit or inspect the books, records and facilities of the other party
+  Uncapped Liability: >-
+    liability that is not limited or capped, exclusions from the limitation of liability,
+    such as for breach of confidentiality or indemnification
+  Cap On Liability: >-
+    limitation of liability; total liability shall not exceed an amount, such as the fees
+    paid; time limit to bring a claim
+  Liquidated Damages: >-
+    liquidated damages, or a termination fee or penalty payable on breach or termination
+  Warranty Duration: >-
+    the warranty period; products or services are warranted against defects for a number
+    of days, months or years
+  Insurance: >-
+    a party shall maintain insurance coverage, such as general liability insurance, in a
+    minimum amount
+  Covenant Not To Sue: >-
+    a party shall not sue, challenge or contest the validity of the other party's
+    intellectual property or bring claims
+  Third Party Beneficiary: >-
+    third party beneficiaries; a person who is not a party may or may not enforce the
+    agreement
