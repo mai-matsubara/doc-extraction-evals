@@ -199,6 +199,7 @@ Measured on all 510 contracts of CUAD v1 (44,529 chunks; 6,702 contract × categ
 - A larger model where Haiku still errs, each run with its cost estimated first (estimates are upper bounds; the four dev runs cost 62–79% of them).
 - For quotes whose digits OCR misread, a second text source (another OCR engine, or the model's own page transcription checked by a different route) instead of review.
 - Model runs on CORD receipts (30 test receipts imported) and CUAD clauses (20 contracts of up to 5 pages imported). Expected cost with Haiku: about $0.02 and $0.03. The importers are checked against the real files: the gold-reading oracle scores 100% on both, with 98.5% (CORD) and 100% (CUAD) of gold quotes found in the page text.
+- Explaining the retrieved CUAD clauses: the model is given the top-ranked chunks and explains what the clause means for the reader, quoting where it read it. Scored with the quote check, a per-point pass/fail rubric and pairwise comparison by an LLM judge, with the judge checked against a small set of human labels first. Retrieval misses stay counted as retrieval failures, not explanation errors.
 - A cascade gate that does not trust the rules on a layout they were not written for (for example, escalate every document whose layout matches no rule template), measured on a new held-out set, since this one has now informed the idea.
 - One pass vs. classify-then-extract.
 - An MCP server exposing `extract_document` so the pipeline can be tried from a desktop client.
