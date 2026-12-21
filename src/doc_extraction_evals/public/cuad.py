@@ -21,6 +21,7 @@ pack does not try to reproduce. Check the format on the first real download
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
@@ -153,8 +154,11 @@ def evidence_for(text: str, lines: list[Line], start: int, end: int) -> list[Evi
 
 
 def _doc_id(title: str) -> str:
+    """A readable id that stays unique: the slug is cut to 60 characters, and many
+    CUAD titles only differ after that, so a short hash of the full title follows."""
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-    return f"cuad-{slug[:60]}"
+    digest = hashlib.sha256(title.encode()).hexdigest()[:8]
+    return f"cuad-{slug[:60].rstrip('-')}-{digest}"
 
 
 def convert(contract: dict, pack_tag: str):

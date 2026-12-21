@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -105,7 +106,15 @@ class DocSet:
 
 
 def write_docset(root: str | Path, items: list[tuple[ManifestEntry, bytes, GoldDoc]]) -> Path:
-    """Write documents, gold labels and the manifest. Overwrites files it writes."""
+    """Write documents, gold labels and the manifest. Overwrites files it writes.
+
+    Stops before writing anything if two documents share an id: the second would
+    overwrite the first one's files and the manifest would list the id twice.
+    """
+    counts = Counter(entry.doc_id for entry, _, _ in items)
+    dupes = sorted(d for d, n in counts.items() if n > 1)
+    if dupes:
+        raise ValueError(f"{len(dupes)} duplicate doc_id(s), e.g. {dupes[:3]}")
     root = Path(root)
     (root / "docs").mkdir(parents=True, exist_ok=True)
     (root / "gold").mkdir(parents=True, exist_ok=True)
